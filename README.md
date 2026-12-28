@@ -16,15 +16,16 @@ A imagem mostra a interface do protótipo. Não é um relatório de teste de pon
 flowchart LR
     A["Mensagem: texto ou voz em pt-BR"] --> B["Chat autenticado"]
     B --> C{"Ferramenta escolhida pelo modelo"}
-    C --> D["Registrar transação"]
-    C --> E["Consultar gastos"]
-    D --> F["Supabase"]
-    E --> F
-    F --> G["Resultado para o chat"]
+    C --> D["Prévia e confirmação"]
+    D --> E["Registrar transação"]
+    C --> F["Consultar gastos"]
+    E --> G["Supabase"]
+    F --> G
+    G --> H["Resultado para o chat"]
 ```
 
 - **Interface:** React, TypeScript e TanStack Start. A entrada por voz usa reconhecimento de fala do navegador; o texto continua disponível sem microfone.
-- **Chat:** a aplicação valida a sessão, chama o gateway de IA do Lovable no servidor e usa ferramentas como `registrar_transacao` e `consultar_gastos`.
+- **Chat:** a aplicação valida a sessão, chama o gateway de IA do Lovable no servidor e usa ferramentas como `registrar_transacao` e `consultar_gastos`. Uma transação só é salva depois da confirmação explícita na prévia; prévias não confirmadas expiram em 15 minutos.
 - **Dados:** Supabase Auth e PostgreSQL. A migração versionada define políticas de acesso por usuário (RLS). As consultas usam dados registrados, mas a interpretação da pergunta e a redação da resposta ainda podem falhar.
 
 ## Como rodar
@@ -38,7 +39,7 @@ bun install --frozen-lockfile
 ```
 
 1. Use `.env.example` como referência para configurar a URL e a chave **publicável** do seu próprio projeto Supabase nas variáveis do servidor (`SUPABASE_*`) e do cliente (`VITE_SUPABASE_*`). Não use a instância publicada como banco de desenvolvimento.
-2. Aplique em seu projeto de desenvolvimento a migração em `drizzle/migrations/0000_migration.sql` e configure o Supabase Auth.
+2. Aplique em seu projeto de desenvolvimento, em ordem, as migrações em `drizzle/migrations/` e configure o Supabase Auth.
 3. Para o chat, disponibilize `LOVABLE_API_KEY` apenas ao processo do servidor. Não use prefixo `VITE_` para essa credencial e não a envie ao Git.
 4. Rode `bun run dev` e abra o endereço exibido pelo terminal.
 
@@ -124,6 +125,5 @@ Garantir boa experiência independentemente de idade, limitações visuais/motor
 
 ## Próximos passos
 
-- Mostrar o valor e a categoria para confirmação antes de salvar um lançamento interpretado pelo chat.
 - Evoluir os gráficos de acompanhamento mensal.
 - Avaliar suporte a múltiplos idiomas e moedas.

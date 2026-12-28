@@ -98,6 +98,63 @@ export type Database = {
         }
         Relationships: []
       }
+      pending_transactions: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          description: string
+          expires_at: string
+          id: string
+          occurred_on: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          category: string
+          created_at?: string
+          description: string
+          expires_at?: string
+          id?: string
+          occurred_on: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          description?: string
+          expires_at?: string
+          id?: string
+          occurred_on?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      transaction_confirmations: {
+        Row: {
+          created_at: string
+          pending_id: string
+          transaction_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          pending_id: string
+          transaction_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          pending_id?: string
+          transaction_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       transactions: {
         Row: {
           amount: number
@@ -136,7 +193,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      confirm_pending_transaction: {
+        Args: { p_pending_id: string }
+        Returns: {
+          amount: number
+          category: string
+          description: string
+          id: string
+          occurred_on: string
+          type: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

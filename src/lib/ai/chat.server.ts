@@ -10,13 +10,25 @@ import {
   getLovableAiGatewayRunId,
   withLovableAiGatewayRunIdHeader,
 } from "./run-id.server";
-import { registerTransactionSchema, updateTransactionSchema } from "./chat-schemas";
+import {
+  registerTransactionSchema,
+  transactionConfirmationSchema,
+  updateTransactionSchema,
+} from "./chat-schemas";
 
 const MODEL = "openai/gpt-6-astra";
 const GATEWAY = "https://ai.gateway.lovable.dev/v1";
 
 const json = (status: number, error: string) =>
-  new Response(JSON.stringify({ error }), { status, headers: { "content-type": "application/json" } });
+  new Response(JSON.stringify({ error }), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+const jsonData = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
 
 function userClient(token: string) {
   const url = process.env["SUPABASE_URL"]!;
@@ -40,9 +52,10 @@ Hoje é ${todayBR()} (fuso de Brasília). Usuário: ${name ?? "sem nome"}. Objet
 
 Regras:
 - Fale português do Brasil simples, frases curtas, sem jargão. Se usar um termo financeiro, explique em poucas palavras.
-- Quando o usuário contar um gasto ou recebimento, chame registrar_transacao imediatamente. Identifique valor, tipo (receita/despesa) e categoria. Só preencha "data" se o usuário disser explicitamente uma data ("ontem", "dia 3"); caso contrário envie data = null e o sistema usa hoje. Nunca invente datas passadas.
+- Quando o usuário contar um gasto ou recebimento, chame registrar_transacao para preparar uma prévia, nunca para salvar diretamente. Identifique valor, tipo (receita/despesa) e categoria. Só preencha "data" se o usuário disser explicitamente uma data ("ontem", "dia 3"); caso contrário envie data = null e o sistema usa hoje. Nunca invente datas passadas.
 - Categorias: ${CATEGORIES.join(", ")}. Mercado, almoço, delivery, restaurante → Alimentação. Uber, ônibus, gasolina → Transporte. Aluguel, luz, água, internet, condomínio → Moradia. Farmácia, consulta, plano de saúde → Saúde. Curso, livro, faculdade → Educação. Cinema, viagem, streaming, bar → Lazer. Salário, freela, pagamento recebido → Salário (receita). Outras receitas sem categoria clara → Outros.
-- Depois de registrar, confirme em uma frase, ex.: "Registrei uma despesa de R$ 45,00 na categoria Alimentação." Ofereça corrigir se algo estiver errado.
+- Depois da prévia, aguarde a confirmação explícita nos botões da interface. Nunca diga que registrou antes de receber o resultado da confirmação.
+- Se o usuário quiser alterar uma prévia ainda não confirmada, peça que a cancele e envie os dados corrigidos; não altere um lançamento existente.
 - Se logo após um registro o usuário pedir uma alteração (ex.: "corrige para R$ 50", "muda a categoria para Lazer", "na verdade foi ontem"), chame corrigir_ultimo_lancamento. NUNCA crie uma nova transação nesse caso.
 - Para corrigir ou apagar lançamentos mais antigos, use listar_transacoes para achar o lançamento e depois corrigir_transacao ou apagar_transacao.
 - Para perguntas analíticas (ex.: "quanto gastei com Saúde nos últimos 3 meses?", "qual meu maior gasto do mês passado?", "gastos acima de R$ 100"), use consultar_gastos. Converta períodos relativos em datas AAAA-MM-DD a partir de hoje (mês passado = primeiro ao último dia do mês anterior; últimos 3 meses = do dia 1 de dois meses atrás até hoje). Responda com os números retornados pela ferramenta, sem recalcular nem inventar, e diga o período usado.
@@ -93,17 +106,30 @@ export async function handleChat(request: Request): Promise<Response> {
   const categoryEnum = z.enum(CATEGORIES);
   const tools = {
     registrar_transacao: tool({
-      description: "Registra uma receita ou despesa do usuário.",
+      description: "Prepara uma receita ou despesa para confirmação. Não salva a transação.",
       inputSchema: registerTransactionSchema,
       execute: async (i) => {
         const occurred = i.data ?? todayBR();
+        const { error: cleanupError } = await supabase
+          .from("pending_transactions")
+          .delete()
+          .eq("user_id", userId)
+          .lte("expires_at", new Date().toISOString());
+        if (cleanupError) return { ok: false, erro: cleanupError.message };
         const { data, error } = await supabase
-          .from("transactions")
-          .insert({ user_id: userId, type: i.tipo, amount: i.valor, category: i.categoria, description: i.descricao, occurred_on: occurred })
+          .from("pending_transactions")
+          .insert({
+            user_id: userId,
+            type: i.tipo,
+            amount: i.valor,
+            category: i.categoria,
+            description: i.descricao,
+            occurred_on: occurred,
+          })
           .select("id")
           .single();
         if (error) return { ok: false, erro: error.message };
-        return { ok: true, id: data.id, ...i, data: occurred };
+        return { ok: true, pendingId: data.id, ...i, data: occurred };
       },
     }),
     listar_transacoes: tool({
@@ -279,4 +305,163 @@ export async function handleChat(request: Request): Promise<Response> {
     }),
     runIdFetch,
   );
+}
+
+export async function handleTransactionConfirmation(request: Request): Promise<Response> {
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return json(401, "Faça login para confirmar esta transação.");
+
+  const supabase = userClient(token);
+  const { data: userData, error: userError } = await supabase.auth.getUser(token);
+  if (userError || !userData.user) return json(401, "Sessão expirada. Entre novamente.");
+  const userId = userData.user.id;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return json(400, "Pedido inválido.");
+  }
+  const parsed = transactionConfirmationSchema.safeParse(body);
+  if (!parsed.success) return json(400, "Ação de confirmação inválida.");
+
+  const { pendingId, action } = parsed.data;
+  const { error: cleanupError } = await supabase
+    .from("pending_transactions")
+    .delete()
+    .eq("user_id", userId)
+    .lte("expires_at", new Date().toISOString());
+  if (cleanupError) return json(500, "Não foi possível processar esta confirmação.");
+
+  if (action === "cancel") {
+    const { data, error } = await supabase
+      .from("pending_transactions")
+      .delete()
+      .eq("id", pendingId)
+      .eq("user_id", userId)
+      .select("id")
+      .maybeSingle();
+    if (error) return json(500, "Não foi possível cancelar esta confirmação.");
+    if (!data) return json(404, "Esta confirmação não existe ou expirou.");
+    return jsonData({ ok: true, cancelled: true });
+  }
+
+  const { data, error } = await supabase
+    .rpc("confirm_pending_transaction", { p_pending_id: pendingId })
+    .single();
+  if (error) {
+    if (error.code === "P0002") {
+      const { data: confirmation, error: lookupError } = await supabase
+        .from("transaction_confirmations")
+        .select("transaction_id")
+        .eq("pending_id", pendingId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (lookupError) return json(500, "Não foi possível verificar esta confirmação.");
+      if (confirmation) {
+        const { data: existing, error: transactionError } = await supabase
+          .from("transactions")
+          .select("id, type, amount, category, description, occurred_on")
+          .eq("id", confirmation.transaction_id)
+          .eq("user_id", userId)
+          .single();
+        if (transactionError) return json(500, "Não foi possível verificar esta confirmação.");
+        return jsonData({
+          ok: true,
+          transaction: {
+            id: existing.id,
+            tipo: existing.type,
+            valor: Number(existing.amount),
+            categoria: existing.category,
+            descricao: existing.description,
+            data: existing.occurred_on,
+          },
+        });
+      }
+      return json(410, "Esta confirmação expirou. Prepare a transação novamente.");
+    }
+    return json(500, "Não foi possível registrar esta transação.");
+  }
+
+  return jsonData({
+    ok: true,
+    transaction: {
+      id: data.id,
+      tipo: data.type,
+      valor: Number(data.amount),
+      categoria: data.category,
+      descricao: data.description,
+      data: data.occurred_on,
+    },
+  });
+}
+
+export async function handleTransactionConfirmationStatus(request: Request): Promise<Response> {
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return json(401, "Faça login para consultar esta confirmação.");
+
+  const supabase = userClient(token);
+  const { data: userData, error: userError } = await supabase.auth.getUser(token);
+  if (userError || !userData.user) return json(401, "Sessão expirada. Entre novamente.");
+  const userId = userData.user.id;
+
+  const pendingId = new URL(request.url).searchParams.get("pendingId");
+  if (!pendingId || !transactionConfirmationSchema.shape.pendingId.safeParse(pendingId).success) {
+    return json(400, "Identificador de confirmação inválido.");
+  }
+
+  const { error: cleanupError } = await supabase
+    .from("pending_transactions")
+    .delete()
+    .eq("user_id", userId)
+    .lte("expires_at", new Date().toISOString());
+  if (cleanupError) return json(500, "Não foi possível consultar esta confirmação.");
+
+  const { data: confirmation, error: confirmationError } = await supabase
+    .from("transaction_confirmations")
+    .select("transaction_id")
+    .eq("pending_id", pendingId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (confirmationError) return json(500, "Não foi possível consultar esta confirmação.");
+  if (confirmation) {
+    const { data: transaction, error: transactionError } = await supabase
+      .from("transactions")
+      .select("id, type, amount, category, description, occurred_on")
+      .eq("id", confirmation.transaction_id)
+      .eq("user_id", userId)
+      .single();
+    if (transactionError) return json(500, "Não foi possível consultar esta confirmação.");
+    return jsonData({
+      status: "confirmed",
+      transaction: {
+        id: transaction.id,
+        tipo: transaction.type,
+        valor: Number(transaction.amount),
+        categoria: transaction.category,
+        descricao: transaction.description,
+        data: transaction.occurred_on,
+      },
+    });
+  }
+
+  const { data: pending, error: pendingError } = await supabase
+    .from("pending_transactions")
+    .select("type, amount, category, description, occurred_on")
+    .eq("id", pendingId)
+    .eq("user_id", userId)
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (pendingError) return json(500, "Não foi possível consultar esta confirmação.");
+  if (!pending) return jsonData({ status: "expired" });
+  return jsonData({
+    status: "pending",
+    preview: {
+      tipo: pending.type,
+      valor: Number(pending.amount),
+      categoria: pending.category,
+      descricao: pending.description,
+      data: pending.occurred_on,
+    },
+  });
 }

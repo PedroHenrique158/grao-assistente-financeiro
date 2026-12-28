@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { registerTransactionSchema, updateTransactionSchema } from "./chat-schemas";
+import {
+  registerTransactionSchema,
+  transactionConfirmationSchema,
+  updateTransactionSchema,
+} from "./chat-schemas";
 
 const validTransaction = {
   tipo: "despesa",
@@ -85,6 +89,34 @@ describe("chat transaction schemas", () => {
         categoria: null,
         descricao: null,
         data: null,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts only a valid pending transaction ID and an explicit action", () => {
+    expect(
+      transactionConfirmationSchema.safeParse({
+        pendingId: "8a8ca927-36e5-4bab-9f8b-c0eeafc7c065",
+        action: "confirm",
+      }).success,
+    ).toBe(true);
+    expect(
+      transactionConfirmationSchema.safeParse({
+        pendingId: "not-a-uuid",
+        action: "confirm",
+      }).success,
+    ).toBe(false);
+    expect(
+      transactionConfirmationSchema.safeParse({
+        pendingId: "8a8ca927-36e5-4bab-9f8b-c0eeafc7c065",
+        action: "delete",
+      }).success,
+    ).toBe(false);
+    expect(
+      transactionConfirmationSchema.safeParse({
+        pendingId: "8a8ca927-36e5-4bab-9f8b-c0eeafc7c065",
+        action: "confirm",
+        user_id: "another-user",
       }).success,
     ).toBe(false);
   });

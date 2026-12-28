@@ -26,3 +26,10 @@ export const updateTransactionSchema = z.object({
   descricao: descriptionSchema.nullable(),
   data: dateSchema.nullable(),
 });
+
+export const transactionConfirmationSchema = z
+  .object({
+    pendingId: z.uuid(),
+    action: z.enum(["confirm", "cancel"]),
+  })
+  .strict();
