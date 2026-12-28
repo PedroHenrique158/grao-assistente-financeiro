@@ -10,6 +10,7 @@ import {
   getLovableAiGatewayRunId,
   withLovableAiGatewayRunIdHeader,
 } from "./run-id.server";
+import { registerTransactionSchema, updateTransactionSchema } from "./chat-schemas";
 
 const MODEL = "openai/gpt-6-astra";
 const GATEWAY = "https://ai.gateway.lovable.dev/v1";
@@ -93,15 +94,9 @@ export async function handleChat(request: Request): Promise<Response> {
   const tools = {
     registrar_transacao: tool({
       description: "Registra uma receita ou despesa do usuário.",
-      inputSchema: z.object({
-        tipo: z.enum(["receita", "despesa"]),
-        valor: z.number().describe("Valor em reais, positivo"),
-        categoria: categoryEnum,
-        descricao: z.string().describe("Descrição curta, ex.: Almoço"),
-        data: z.string().nullable().describe("AAAA-MM-DD somente se o usuário disse a data; senão null"),
-      }),
+      inputSchema: registerTransactionSchema,
       execute: async (i) => {
-        const occurred = i.data && /^\d{4}-\d{2}-\d{2}$/.test(i.data) ? i.data : todayBR();
+        const occurred = i.data ?? todayBR();
         const { data, error } = await supabase
           .from("transactions")
           .insert({ user_id: userId, type: i.tipo, amount: i.valor, category: i.categoria, description: i.descricao, occurred_on: occurred })
@@ -128,11 +123,7 @@ export async function handleChat(request: Request): Promise<Response> {
       description: "Corrige um lançamento existente. Envie null nos campos que não mudam.",
       inputSchema: z.object({
         id: z.string(),
-        tipo: z.enum(["receita", "despesa"]).nullable(),
-        valor: z.number().nullable(),
-        categoria: categoryEnum.nullable(),
-        descricao: z.string().nullable(),
-        data: z.string().nullable(),
+        ...updateTransactionSchema.shape,
       }),
       execute: async (i) => {
         const patch: Database["public"]["Tables"]["transactions"]["Update"] = {};
@@ -147,13 +138,7 @@ export async function handleChat(request: Request): Promise<Response> {
     }),
     corrigir_ultimo_lancamento: tool({
       description: "Altera o último lançamento registrado (o mais recente). Envie null nos campos que não mudam.",
-      inputSchema: z.object({
-        tipo: z.enum(["receita", "despesa"]).nullable(),
-        valor: z.number().nullable(),
-        categoria: categoryEnum.nullable(),
-        descricao: z.string().nullable(),
-        data: z.string().nullable(),
-      }),
+      inputSchema: updateTransactionSchema,
       execute: async (i) => {
         const { data: last, error: e1 } = await supabase
           .from("transactions")
