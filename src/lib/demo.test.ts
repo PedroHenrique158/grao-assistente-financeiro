@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { demoBudget, parseCentsBR, parseEntry } from "./demo";
+
+describe("parseCentsBR", () => {
+  it.each([
+    ["190", 19_000],
+    ["45,90", 4_590],
+    ["45,9", 4_590],
+    ["1.500", 150_000],
+    ["1.234,56", 123_456],
+    ["12.50", 1_250],
+    ["R$ 80", 8_000],
+    ["1,2 mil", 120_000],
+  ])("%s", (raw, cents) => expect(parseCentsBR(raw)).toBe(cents));
+
+  it.each(["", "abc", "0", "1.2.3", "-5", "99999999999"])("recusa %j", (raw) =>
+    expect(parseCentsBR(raw)).toBeNull(),
+  );
+});
+
+describe("parseEntry", () => {
+  it.each([
+    ["troquei o pneu, 190", "gasto", 19_000],
+    ["mercado 132,90", "gasto", 13_290],
+    ["caiu 1,2 mil do freela", "entrada", 120_000],
+    ["o cliente pagou R$ 800", "entrada", 80_000],
+    ["cliente atrasou 380", "atraso", 38_000],
+    ["o freela não caiu, 500", "atraso", 50_000],
+    ["paguei o freela 300", "gasto", 30_000],
+    ["2 pizzas por 80 reais", "gasto", 8_000],
+    ["almoço dia 30, 25", "gasto", 2_500],
+    ["gastei 45.", "gasto", 4_500],
+  ])("%s", (text, kind, cents) => expect(parseEntry(text)).toMatchObject({ kind, cents }));
+
+  it("pede o valor quando ele não aparece", () => expect(parseEntry("fui no mercado")).toBeNull());
+});
+
+describe("demoBudget", () => {
+  it("começa em R$ 62 por dia", () => {
+    expect(demoBudget([])).toEqual({ daysLeft: 19, leftCents: 117_800, perDayCents: 6_200 });
+  });
+  it("um pneu de R$ 190 derruba para R$ 52", () => {
+    expect(demoBudget([{ kind: "gasto", cents: 19_000 }]).perDayCents).toBe(5_200);
+  });
+  it("nunca mostra valor por dia negativo", () => {
+    const b = demoBudget([{ kind: "gasto", cents: 200_000 }]);
+    expect(b.perDayCents).toBe(0);
+    expect(b.leftCents).toBe(-82_200);
+  });
+});
