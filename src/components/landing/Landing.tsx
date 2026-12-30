@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { ArrowUp, ChevronDown, Undo2 } from "lucide-react";
 import { DEMO_MONTH, demoBudget, parseEntry, signedCents, type DemoEntry } from "@/lib/demo";
 
 const REPO = "https://github.com/PedroHenrique158/grao-assistente-financeiro";
@@ -26,6 +27,9 @@ const exact = (cents: number) =>
 const grainScale = (cents: number) =>
   Math.min(1.2, Math.max(0.15, 0.74 * Math.sqrt(cents / 6_200)));
 
+const SHAPE =
+  "M52 6C80 5 96 27 94 53 92 79 71 95 46 93 23 91 6 75 8 56 9 43 23 44 28 34 33 23 34 7 52 6Z";
+
 function Grain({ scale, look, turn = 0 }: { scale: number; look: string; turn?: number }) {
   return (
     <svg
@@ -34,12 +38,27 @@ function Grain({ scale, look, turn = 0 }: { scale: number; look: string; turn?: 
       style={{ "--s": scale, "--r": `${turn}deg` } as CSSProperties}
       aria-hidden
     >
-      <path
-        className="skin"
-        d="M52 6C80 5 96 27 94 53 92 79 71 95 46 93 23 91 6 75 8 56 9 43 23 44 28 34 33 23 34 7 52 6Z"
-      />
-      <path className="shine" d="M62 18C76 22 84 35 83 50" />
-      <path className="eye" d="M21 49C29 47 34 41 36 33" />
+      <path d={SHAPE} />
+      <path className="eye" d="M22 51C31 49 37 42 39 33" />
+    </svg>
+  );
+}
+
+/** Curvas de nível em forma de grão: o traço que assina a página. */
+function Contours() {
+  return (
+    <svg viewBox="0 0 100 100" className="contours" aria-hidden>
+      {Array.from({ length: 13 }, (_, i) => {
+        const s = 1 - i * 0.07;
+        return (
+          <path
+            key={i}
+            d={SHAPE}
+            transform={`translate(${50 - 50 * s} ${50 - 50 * s}) scale(${s})`}
+            opacity={0.12 + i * 0.045}
+          />
+        );
+      })}
     </svg>
   );
 }
@@ -70,126 +89,162 @@ function useCount(target: number) {
 }
 
 const START = demoBudget([]).perDayCents;
+const HELLO = "Me conta um gasto ou uma entrada. Eu refaço a conta do seu mês na hora.";
+
+const FAQ = [
+  {
+    q: "Preciso conectar meu banco?",
+    a: "Não. Você conta o que gastou ou recebeu, e eu trabalho só com isso.",
+  },
+  {
+    q: "É a IA que faz as contas?",
+    a: "Não. A IA interpreta a sua frase e escolhe o que anotar. Somas e saldos são feitos por código testado.",
+  },
+  {
+    q: "E se você entender errado?",
+    a: "Cada lançamento aparece com valor e categoria assim que é anotado. Dá pra editar ou desfazer ali mesmo.",
+  },
+  {
+    q: "Quem vê o que eu escrevo?",
+    a: "Nesta página, ninguém: a demonstração roda no seu navegador. No app, seus lançamentos ficam na sua conta e as mensagens passam por um serviço de IA externo, que as interpreta.",
+  },
+];
 
 function Month({ perDay }: { perDay: number }) {
   const { today, lastDay, spentCents } = DEMO_MONTH;
   return (
-    <figure className="month">
-      <ol aria-hidden>
-        {Array.from({ length: lastDay }, (_, i) => {
-          const day = i + 1;
-          const turn = ((day * 47) % 70) - 35;
-          const look = day < today ? "past" : day === today ? "today" : "next";
-          return (
-            <li
-              key={day}
-              className={look}
-              style={{ "--i": Math.max(0, day - today) } as CSSProperties}
-            >
-              <div className="cell">
-                <Grain
-                  look={look}
-                  scale={grainScale(day < today ? spentCents[i]! : perDay)}
-                  turn={turn}
-                />
-                {day >= today && perDay !== START && (
-                  <Grain
-                    look={perDay > START ? "ghost over" : "ghost"}
-                    scale={grainScale(START)}
-                    turn={turn}
-                  />
-                )}
-              </div>
-              <span>{day === today ? "hoje" : day}</span>
-            </li>
-          );
-        })}
-      </ol>
-      <figcaption>
-        Cada grão é um dia. Os vazados já passaram; quanto maior o grão, mais dá pra gastar. O
-        contorno mostra o tamanho de antes.
-      </figcaption>
-    </figure>
+    <ol className="month" aria-hidden>
+      {Array.from({ length: lastDay }, (_, i) => {
+        const day = i + 1;
+        const turn = ((day * 47) % 70) - 35;
+        const look = day < today ? "past" : day === today ? "today" : "next";
+        return (
+          <li key={day} style={{ "--i": Math.max(0, day - today) } as CSSProperties}>
+            {day >= today && perDay !== START && (
+              <Grain look="ghost" scale={grainScale(START)} turn={turn} />
+            )}
+            <Grain
+              look={look}
+              scale={grainScale(day < today ? spentCents[i]! : perDay)}
+              turn={turn}
+            />
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
 export function Landing() {
   const [entries, setEntries] = useState<DemoEntry[]>([]);
   const [text, setText] = useState(SITUATIONS[0]!.say);
-  const [reply, setReply] = useState("Aperte Anotar e veja o mês mudar.");
+  const [reply, setReply] = useState(HELLO);
   const input = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const budget = demoBudget(entries);
   const shown = useCount(budget.perDayCents);
   const short = budget.leftCents < 0;
   const last = entries.at(-1);
 
-  function describe(next: DemoEntry[]) {
-    const b = demoBudget(next);
-    return b.leftCents < 0
-      ? `Anotado. Desse jeito faltam R$ ${exact(b.leftCents)} até o dia ${DEMO_MONTH.lastDay}.`
-      : `Anotado. Agora são R$ ${reais(b.perDayCents)} por dia.`;
-  }
-  function add(raw: string) {
+  function record(base: DemoEntry[], raw: string) {
     const entry = parseEntry(raw);
     if (!entry) {
-      setReply("Quanto foi? Escreva com o valor, tipo “mercado 80”.");
+      setReply("Quanto foi? Escreve com o valor, tipo “mercado 80”.");
       input.current?.focus();
       return;
     }
-    const next = [...entries, entry];
+    const next = [...base, entry];
+    const b = demoBudget(next);
     setEntries(next);
-    setReply(describe(next));
     setText("");
+    setReply(
+      b.leftCents < 0
+        ? `Anotei. Desse jeito faltam R$ ${exact(b.leftCents)} até o dia ${DEMO_MONTH.lastDay}.`
+        : `Anotei. Agora dá R$ ${reais(b.perDayCents)} por dia.`,
+    );
   }
   function submit(e: FormEvent) {
     e.preventDefault();
-    add(text);
+    clearTimeout(timer.current);
+    record(entries, text);
   }
   function undo() {
     const next = entries.slice(0, -1);
     setEntries(next);
-    setReply(`Desfeito. Voltou para R$ ${reais(demoBudget(next).perDayCents)} por dia.`);
+    setReply(`Desfeito. Voltou pra R$ ${reais(demoBudget(next).perDayCents)} por dia.`);
   }
   function tryIt(say: string) {
     setEntries([]);
+    setReply(HELLO);
     setText(say);
-    setReply("Aperte Anotar e veja o mês mudar.");
-    input.current?.focus({ preventScroll: true });
-    document.getElementById("demo")?.scrollIntoView({ block: "start" });
+    document.getElementById("demo")?.scrollIntoView({ block: "center" });
+    clearTimeout(timer.current);
+    // Espera a rolagem para a mudança acontecer à vista da pessoa.
+    timer.current = setTimeout(() => record([], say), 900);
   }
 
   return (
     <div className="landing">
-      <div className="corn" id="demo">
-        <header>
-          <a className="brand" href="#demo">
-            <Grain look="next" scale={1} />
-            Grão
-          </a>
-          <Link to="/auth" className="quiet">
-            Entrar
+      <header>
+        <a className="brand" href="#topo">
+          <Grain look="next" scale={1} />
+          Grão
+        </a>
+        <Link to="/auth" className="pill line">
+          Entrar
+        </Link>
+      </header>
+
+      <main className="hero" id="topo">
+        <section className="intro">
+          <h1>Quanto dá pra gastar hoje?</h1>
+          <p>
+            Eu respondo em um número. Você me conta o que entrou e o que saiu, e eu refaço a conta
+            até o fim do mês.
+          </p>
+          <Link to="/auth" className="pill">
+            Começar grátis
           </Link>
-        </header>
+        </section>
 
-        <main className="hero">
-          <section>
-            <h1>Quanto dá pra gastar hoje?</h1>
-            <p className={`amount${reais(shown).length > 3 ? " long" : ""}`} aria-hidden>
-              <small>R$</small>
-              {reais(shown)}
-            </p>
-            <p className="until">
-              {short
-                ? `faltam R$ ${exact(budget.leftCents)} para fechar o mês`
-                : `por dia, até o dia ${DEMO_MONTH.lastDay}`}
-            </p>
+        <div className="stage">
+          <Contours />
+          <section className="phone" id="demo" aria-label="Demonstração do Grão">
+            <div className="screen">
+              <p className="top">
+                <span>Mês de exemplo</span>
+                <span>dia {DEMO_MONTH.today}</span>
+              </p>
+              <p className={`amount${reais(shown).length > 3 ? " long" : ""}`} aria-hidden>
+                <small>R$</small>
+                {reais(shown)}
+              </p>
+              <p className="until">
+                {short
+                  ? `faltam R$ ${exact(budget.leftCents)} pra fechar o mês`
+                  : `por dia, até o dia ${DEMO_MONTH.lastDay}`}
+              </p>
+              <Month perDay={budget.perDayCents} />
+              <p className="key">Cada grão é um dia. Maior, dá pra gastar mais.</p>
 
-            <form onSubmit={submit}>
-              <label htmlFor="demo-input">Conte um gasto ou uma entrada</label>
-              <div className="field">
+              <div className="reply">
+                {last && (
+                  <p className="said">
+                    <button type="button" onClick={undo} aria-label={`Desfazer: ${last.text}`}>
+                      <Undo2 aria-hidden />
+                    </button>
+                    <span>{last.text}</span>
+                  </p>
+                )}
+                <p role="status">{reply}</p>
+              </div>
+
+              <form onSubmit={submit} className="field">
                 <input
                   id="demo-input"
+                  aria-label="Conte um gasto ou uma entrada"
                   ref={input}
                   value={text}
                   maxLength={120}
@@ -198,48 +253,45 @@ export function Landing() {
                   placeholder="mercado 80"
                   onChange={(e) => setText(e.target.value)}
                 />
-                <button type="submit">Anotar</button>
-              </div>
-            </form>
-            <div className="reply">
-              <p role="status">{reply}</p>
-              {last && (
-                <button type="button" onClick={undo}>
-                  Desfazer “{last.text}”
+                <button type="submit" aria-label="Anotar">
+                  <ArrowUp aria-hidden />
                 </button>
-              )}
+              </form>
             </div>
           </section>
-          <Month perDay={budget.perDayCents} />
-        </main>
-        <p className="note">
-          Mês de exemplo: entraram R$ {exact(DEMO_MONTH.incomeCents)}, as contas fixas levam R${" "}
-          {exact(DEMO_MONTH.billsCents)} e R$ 682 já foram gastos até o dia 11. Nada do que você
-          escreve aqui é enviado ou guardado.
-        </p>
-      </div>
+          <p className="chip in">
+            Entrou <b>R$ {exact(DEMO_MONTH.incomeCents)}</b>
+          </p>
+          <p className="chip out">
+            Contas fixas <b>R$ {exact(DEMO_MONTH.billsCents)}</b>
+          </p>
+        </div>
+      </main>
 
-      <section className="bean">
-        <h2>Renda que varia, conta que não espera</h2>
+      <section className="band">
+        <h2>
+          Sua renda varia.
+          <br />O número acompanha.
+        </h2>
         <p className="lead">
-          Todo imprevisto muda os seus próximos dias. O Grão refaz a conta na hora, para você
-          decidir com o número na mão.
+          Imprevisto não estraga o mês inteiro, só muda os próximos dias. Escolha um e veja o
+          tamanho dele.
         </p>
-        <ul>
+        <ul className="cards">
           {SITUATIONS.map((s) => {
             const after = demoBudget([parseEntry(s.say)!]).perDayCents;
             return (
               <li key={s.say}>
                 <div className="pair" aria-hidden>
-                  <Grain look="today" scale={grainScale(after)} />
-                  <Grain look={after > START ? "ghost over" : "ghost"} scale={grainScale(START)} />
+                  <Grain look="ghost" scale={grainScale(START)} />
+                  <Grain look="next" scale={grainScale(after)} />
                 </div>
                 <h3>{s.title}</h3>
                 <p>
-                  De R$ 62 para <strong>R$ {reais(after)}</strong> por dia
+                  De R$ {reais(START)} pra <b>R$ {reais(after)}</b> por dia
                 </p>
-                <button type="button" onClick={() => tryIt(s.say)}>
-                  Testar “{s.say}”
+                <button type="button" className="pill line" onClick={() => tryIt(s.say)}>
+                  Ver no celular
                 </button>
               </li>
             );
@@ -247,16 +299,11 @@ export function Landing() {
         </ul>
       </section>
 
-      <section className="paper">
+      <section className="band split">
         <div>
-          <h2>Escreva como você fala</h2>
+          <h2>Escreve do jeito que você fala</h2>
           <p className="lead">
-            Sem escolher categoria, sem preencher formulário. Se o Grão entender errado, você desfaz
-            com um toque.
-          </p>
-          <p className="lead">
-            Dentro do app, a IA só interpreta a frase. Quem faz a conta é código testado, para o
-            número nunca ser um chute.
+            Sem formulário e sem escolher categoria. Uma frase com o valor já basta.
           </p>
         </div>
         <dl>
@@ -268,9 +315,9 @@ export function Landing() {
                 <dt>{p}</dt>
                 <dd>
                   {KIND_LABEL[e.kind]}
-                  <strong>
+                  <b>
                     {v > 0 ? "+" : "−"} R$ {exact(v)}
-                  </strong>
+                  </b>
                 </dd>
               </div>
             );
@@ -278,15 +325,32 @@ export function Landing() {
         </dl>
       </section>
 
-      <footer>
+      <section className="band">
+        <h2>Antes de você perguntar</h2>
+        <div className="faq">
+          {FAQ.map((f) => (
+            <details key={f.q}>
+              <summary>
+                {f.q}
+                <ChevronDown aria-hidden />
+              </summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="band last">
+        <Contours />
         <h2>Agora com o seu mês</h2>
-        <Link to="/auth" className="cta">
-          Criar conta grátis
+        <Link to="/auth" className="pill">
+          Começar grátis
         </Link>
-        <p>
-          <span>Grão, projeto de Pedro Henrique</span>
-          <a href={REPO}>Como o Grão foi construído</a>
-        </p>
+      </section>
+
+      <footer>
+        <span>Grão, projeto de Pedro Henrique</span>
+        <a href={REPO}>Como o Grão foi construído</a>
       </footer>
     </div>
   );
