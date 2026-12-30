@@ -163,3 +163,34 @@
     outline-offset: 2px;
   }
 }
+
+/* Semana em barras (WeekBars). A landing redefine as cores dentro de .landing. */
+.week {
+  display: block;
+  width: 100%;
+}
+.week text {
+  fill: var(--muted-foreground);
+  font-size: 13px;
+}
+.week .strong {
+  fill: var(--foreground);
+}
+.week .full {
+  fill: var(--primary);
+}
+.week :is(.open, .today) {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.5px;
+}
+.week .open {
+  stroke-dasharray: 3 4;
+}
+.week .today {
+  fill: color-mix(in oklch, var(--primary) 20%, transparent);
+}
+.week .was {
+  stroke: var(--muted-foreground);
+  stroke-width: 1px;
+}

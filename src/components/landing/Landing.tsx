@@ -11,6 +11,7 @@ import {
   signedCents,
   type DemoEntry,
 } from "@/lib/demo";
+import { WeekBars } from "@/components/WeekBars";
 import { DeskScene, SalonScene, TireScene, type SceneImages } from "./scenes";
 
 const REPO = "https://github.com/PedroHenrique158/grao-assistente-financeiro";
@@ -184,55 +185,12 @@ const FAQ = [
   },
 ];
 
-const WEEK = demoWeek();
-
-/** Barras cheias: o que foi gasto. Vazadas: quanto ainda dá pra gastar em cada dia. */
-function Week({ perDay, compact = false }: { perDay: number; compact?: boolean }) {
-  const days = compact ? WEEK.filter((d) => d.spentCents === null) : WEEK;
-  const step = 42;
-  const w = days.length * step;
-  const h = compact ? 104 : 220;
-  const floor = h - 26;
-  const room = floor - 24;
-  const peak = Math.max(9_200, perDay);
-  const tall = (cents: number) => Math.max(26, (Math.max(0, cents) / peak) * room);
-  const moved = Math.abs(perDay - START) > 40;
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className={`week${compact ? " compact" : ""}`} aria-hidden>
-      {days.map((d, i) => {
-        const ahead = d.spentCents === null;
-        const today = d.day === DEMO_MONTH.today;
-        const cents = d.spentCents ?? perDay;
-        const x = i * step + step / 2;
-        const top = floor - tall(cents);
-        return (
-          <g key={d.day}>
-            <rect
-              className={ahead ? (today ? "today" : "open") : "full"}
-              x={x - 12}
-              y={top}
-              width={24}
-              height={tall(cents)}
-              rx={12}
-            />
-            {ahead && moved && <path className="was" d={`M${x - 17} ${floor - tall(START)}h34`} />}
-            <text
-              x={x}
-              y={(ahead && moved ? Math.min(top, floor - tall(START)) : top) - 8}
-              textAnchor="middle"
-              className="strong"
-            >
-              {reais(cents)}
-            </text>
-            <text x={x} y={h - 6} textAnchor="middle" className={today ? "strong" : undefined}>
-              {today ? "Hoje" : d.label}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
+const WEEK = demoWeek().map((d) => ({
+  key: String(d.day),
+  label: d.label,
+  today: d.day === DEMO_MONTH.today,
+  spentCents: d.spentCents,
+}));
 
 function Scene({ art: Art, images }: { art: () => ReactNode; images: SceneImages | undefined }) {
   if (!images) return <Art />;
@@ -362,7 +320,11 @@ export function Landing() {
                   ? `faltam R$ ${exact(budget.leftCents)} pra fechar o mês`
                   : `por dia, até o dia ${DEMO_MONTH.lastDay}`}
               </p>
-              {view === "semana" ? <Week perDay={shown} /> : <MonthLine left={left} />}
+              {view === "semana" ? (
+                <WeekBars days={WEEK} perDayCents={shown} wasCents={START} />
+              ) : (
+                <MonthLine left={left} />
+              )}
 
               <div className="reply">
                 {last && (
@@ -440,7 +402,7 @@ export function Landing() {
                       {cents > 0 ? "+" : "−"} R$ {exact(cents)}
                     </b>
                   </p>
-                  <Week compact perDay={after.perDayCents} />
+                  <WeekBars compact days={WEEK} perDayCents={after.perDayCents} wasCents={START} />
                   <p className="sum">
                     De R$ {reais(START)} pra <b>R$ {reais(after.perDayCents)}</b> por dia
                   </p>

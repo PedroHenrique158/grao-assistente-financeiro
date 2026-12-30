@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { MessageCircle, LayoutDashboard, Target } from "lucide-react";
+import { MessageCircle, LayoutDashboard, Sun, Target } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,7 @@ function Welcome() {
       .upsert({ id: user.id, display_name: name.trim() || null, main_goal: goal || null, onboarded: true });
     setSaving(false);
     if (error) { toast.error("Não foi possível salvar. Tente de novo."); return; }
-    navigate({ to: "/chat" });
+    navigate({ to: "/hoje" });
   }
 
   return (
@@ -73,6 +73,7 @@ function Welcome() {
         <section className="space-y-5">
           <h1 className="text-3xl font-bold">É assim que funciona</h1>
           <ul className="space-y-4 text-base">
+            <li className="flex gap-3"><Sun className="mt-1 size-6 shrink-0 text-primary" aria-hidden /><span><strong>Veja quanto dá pra gastar hoje.</strong> Me diga seu saldo e suas contas, e eu calculo um valor por dia.</span></li>
             <li className="flex gap-3"><MessageCircle className="mt-1 size-6 shrink-0 text-primary" aria-hidden /><span><strong>Converse.</strong> Escreva como falaria com alguém: “Gastei R$ 45 no almoço hoje”. Eu registro e escolho a categoria.</span></li>
             <li className="flex gap-3"><LayoutDashboard className="mt-1 size-6 shrink-0 text-primary" aria-hidden /><span><strong>Veja o resumo.</strong> Quanto entrou, quanto saiu e onde você mais gasta.</span></li>
             <li className="flex gap-3"><Target className="mt-1 size-6 shrink-0 text-primary" aria-hidden /><span><strong>Crie metas.</strong> Acompanhe quanto falta para chegar lá.</span></li>

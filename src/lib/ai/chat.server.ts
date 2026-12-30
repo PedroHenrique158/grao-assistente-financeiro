@@ -5,6 +5,8 @@ import { z } from "zod/v4";
 
 import type { Database } from "@/integrations/supabase/types";
 import { analyzeTransactions, CATEGORIES, formatBRL, monthSummary, previousMonthKey, roundCents, todayBR, type Transaction } from "@/lib/finance";
+import { computeBudget, monthForDay } from "@/lib/budget";
+import { loadBudget, savePlanned, settlePlanned } from "@/lib/budget-data";
 import { addToGoal, BAD_AMOUNT, deleteTransaction, updateTransaction } from "@/lib/mutations";
 import {
   createLovableAiGatewayRunIdFetch,
@@ -47,6 +49,10 @@ Regras:
 - Para corrigir ou apagar lançamentos mais antigos, use listar_transacoes para achar o lançamento e depois corrigir_transacao ou apagar_transacao.
 - Para perguntas analíticas (ex.: "quanto gastei com Saúde nos últimos 3 meses?", "qual meu maior gasto do mês passado?", "gastos acima de R$ 100"), use consultar_gastos. Converta períodos relativos em datas AAAA-MM-DD a partir de hoje (mês passado = primeiro ao último dia do mês anterior; últimos 3 meses = do dia 1 de dois meses atrás até hoje). Responda com os números retornados pela ferramenta, sem recalcular nem inventar, e diga o período usado.
 - Para resumo geral do mês ou dicas, use resumo_do_mes e dê no máximo 3 recomendações práticas e concretas com números.
+- Para "quanto posso gastar hoje?" e parecidas, use quanto_posso_gastar e responda com o valor por dia que ela devolver. Nunca calcule esse valor você mesmo. Se configurado = false, peça para a pessoa abrir a tela Hoje e informar o saldo.
+- Depois de registrar ou corrigir, se vier por_dia, termine com "Agora dá R$ X por dia."
+- Se o usuário disser que pagou uma conta ou que recebeu algo que pode estar previsto ("paguei o aluguel", "o cliente pagou"), chame quanto_posso_gastar primeiro. Se houver um previsto em aberto correspondente, use marcar_previsto em vez de registrar_transacao, para não contar duas vezes.
+- Conta fixa nova ou dinheiro que ainda vai entrar: use salvar_previsto. Se uma entrada atrasou e há nova data, use salvar_previsto com o id dela e o novo dia.
 - Para metas use criar_meta, listar_metas e guardar_na_meta.
 - Se uma ferramenta devolver ok = false, diga que não deu certo e por quê. Nunca confirme uma ação que falhou.
 - Se o valor não estiver claro, pergunte antes de registrar. Nunca invente valores.
@@ -92,6 +98,17 @@ export async function handleChat(request: Request): Promise<Response> {
     .maybeSingle();
 
   const categoryEnum = z.enum(CATEGORIES);
+
+  // O valor por dia acompanha a resposta, mas uma falha aqui não invalida o que já foi gravado.
+  const perDay = async () => {
+    try {
+      const data = await loadBudget(supabase);
+      return data ? { por_dia: formatBRL(computeBudget(data, todayBR()).perDayCents / 100) } : {};
+    } catch (e) {
+      console.error("budget failed", e);
+      return {};
+    }
+  };
   const tools = {
     registrar_transacao: tool({
       description: "Registra uma receita ou despesa do usuário.",
@@ -112,7 +129,7 @@ export async function handleChat(request: Request): Promise<Response> {
           .select("id")
           .single();
         if (error) return { ok: false, erro: error.message };
-        return { ok: true, id: data.id, ...i, valor, data: occurred };
+        return { ok: true, id: data.id, ...i, valor, data: occurred, ...(await perDay()) };
       },
     }),
     listar_transacoes: tool({
@@ -174,7 +191,7 @@ export async function handleChat(request: Request): Promise<Response> {
         const result = await updateTransaction(supabase, last.id, patch);
         if (!result.ok) return result;
         const m = { ...last, ...patch };
-        return { ok: true, id: last.id, tipo: m.type, valor: roundCents(Number(m.amount)), categoria: m.category, descricao: m.description, data: m.occurred_on };
+        return { ok: true, id: last.id, tipo: m.type, valor: roundCents(Number(m.amount)), categoria: m.category, descricao: m.description, data: m.occurred_on, ...(await perDay()) };
       },
     }),
     apagar_transacao: tool({
@@ -221,6 +238,74 @@ export async function handleChat(request: Request): Promise<Response> {
           valorMin: i.valor_min, valorMax: i.valor_max, termo: i.termo,
         });
         return { ok: true, periodo: { inicio: iso(i.inicio), fim: iso(i.fim) }, ...r };
+      },
+    }),
+    quanto_posso_gastar: tool({
+      description: "Quanto dá para gastar por dia sem faltar dinheiro até o fim do mês, com as contas e entradas previstas em aberto.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        try {
+          const data = await loadBudget(supabase);
+          if (!data) return { ok: true, configurado: false };
+          const b = computeBudget(data, todayBR());
+          const brl = (c: number) => formatBRL(c / 100);
+          return {
+            ok: true,
+            configurado: true,
+            por_dia: brl(b.perDayCents),
+            valido_ate: b.until,
+            saldo_atual: brl(b.balanceCents),
+            gasto_hoje: brl(b.spentTodayCents),
+            falta: b.shortCents ? { valor: brl(b.shortCents), em: b.shortOn } : null,
+            proxima_entrada: b.nextIncome ? { nome: b.nextIncome.item.name, dia: b.nextIncome.due } : null,
+            em_aberto: b.occurrences
+              .filter((o) => o.status !== "resolvida")
+              .map((o) => ({ id: o.item.id, tipo: o.item.kind, nome: o.item.name, valor: brl(o.cents), vence: o.due, situacao: o.status })),
+          };
+        } catch (e) {
+          console.error("budget failed", e);
+          return { ok: false, erro: "Não consegui calcular agora." };
+        }
+      },
+    }),
+    salvar_previsto: tool({
+      description: "Cadastra ou altera uma conta fixa ou uma entrada que ainda vai acontecer.",
+      inputSchema: z.object({
+        id: z.string().nullable().describe("Id do previsto a alterar; null para criar"),
+        tipo: z.enum(["conta", "renda"]),
+        nome: z.string(),
+        valor: z.number().describe("Valor em reais, positivo"),
+        dia: z.number().describe("Dia do mês, de 1 a 31"),
+        todo_mes: z.boolean().describe("true se repete todo mês"),
+      }),
+      execute: async (i) => {
+        const month = i.todo_mes ? null : monthForDay(i.dia, todayBR());
+        const result = await savePlanned(
+          supabase,
+          userId,
+          { kind: i.tipo, name: i.nome, amount: i.valor, due_day: i.dia, month },
+          i.id ?? undefined,
+        );
+        return result.ok ? { ok: true, ...(await perDay()) } : result;
+      },
+    }),
+    marcar_previsto: tool({
+      description: "Marca uma conta prevista como paga ou uma entrada prevista como recebida, e registra o lançamento.",
+      inputSchema: z.object({
+        id: z.string(),
+        valor: z.number().nullable().describe("Valor real, se foi diferente do previsto; senão null"),
+      }),
+      execute: async (i) => {
+        try {
+          const data = await loadBudget(supabase);
+          const open = data && computeBudget(data, todayBR()).occurrences.find((o) => o.item.id === i.id && o.status !== "resolvida");
+          if (!open) return { ok: false, erro: "Não encontrei esse item em aberto." };
+          const result = await settlePlanned(supabase, userId, open, { amount: i.valor ?? open.item.amount });
+          return result.ok ? { ok: true, nome: open.item.name, ...(await perDay()) } : result;
+        } catch (e) {
+          console.error("settle failed", e);
+          return { ok: false, erro: "Não consegui marcar agora." };
+        }
       },
     }),
     criar_meta: tool({

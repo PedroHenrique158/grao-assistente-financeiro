@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, MessageCircle, Target, UserRound } from "lucide-react";
+import { LayoutDashboard, MessageCircle, Sun, Target, UserRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/Logo";
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 const NAV = [
+  { to: "/hoje", label: "Hoje", icon: Sun },
   { to: "/chat", label: "Conversar", icon: MessageCircle },
   { to: "/painel", label: "Resumo", icon: LayoutDashboard },
   { to: "/metas", label: "Metas", icon: Target },
@@ -54,7 +55,7 @@ function AppShell() {
       </main>
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t bg-card md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-card md:hidden"
       >
         {NAV.map(({ to, label, icon: Icon }) => (
           <Link

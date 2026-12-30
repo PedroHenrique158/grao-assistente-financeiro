@@ -53,7 +53,7 @@ function ChatPage() {
   return <ChatWindow initial={history.data} />;
 }
 
-const QUICK = ["Gastei R$ 45 no almoço hoje", "Recebi meu salário de R$ 3.500", "Quanto gastei este mês?", "Me dê uma dica de economia"];
+const QUICK = ["Gastei R$ 45 no almoço hoje", "Recebi meu salário de R$ 3.500", "Quanto posso gastar hoje?", "Quanto gastei este mês?", "Me dê uma dica de economia"];
 
 type ToolPart = { type: string; state?: string; input?: Record<string, unknown>; output?: Record<string, unknown> };
 
@@ -79,6 +79,8 @@ function ToolNote({ part, saved }: { part: ToolPart; saved: Map<string, Transact
   const labels: Record<string, string> = {
     corrigir_transacao: "Lançamento corrigido",
     apagar_transacao: "Lançamento apagado",
+    salvar_previsto: "Previsão salva",
+    marcar_previsto: "Marcado e registrado",
     criar_meta: "Meta criada",
     guardar_na_meta: "Valor guardado na meta",
   };

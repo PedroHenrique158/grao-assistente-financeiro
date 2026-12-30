@@ -2,6 +2,7 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "@/test/fake-db";
+import { todayBR } from "@/lib/finance";
 import { handleChat } from "./chat.server";
 
 const state = vi.hoisted(() => ({ db: null as unknown, model: null as unknown }));
@@ -79,5 +80,31 @@ describe("rota do chat", () => {
     const input = { tipo: "despesa", valor: -10, categoria: "Outros", descricao: "x", data: null };
     expect(await say("u-1", { tool: "registrar_transacao", input })).toContain('"ok":false');
     expect(tables["transactions"]).toHaveLength(0);
+  });
+
+  it("sem saldo informado, avisa em vez de inventar um valor", async () => {
+    const body = await say("u-1", { tool: "quanto_posso_gastar", input: {} });
+    expect(body).toContain('"configurado":false');
+  });
+
+  it("paga a conta prevista uma vez só e devolve o valor por dia", async () => {
+    const now = new Date().toISOString();
+    const today = Number(todayBR().slice(8));
+    tables["budgets"] = [{ user_id: "u1", balance: 5000, set_at: now }];
+    tables["planned_items"] = [
+      {
+        id: "p1",
+        kind: "conta",
+        name: "Luz",
+        amount: 90,
+        due_day: today,
+        month: null,
+        created_at: now,
+      },
+    ];
+    const pay = { tool: "marcar_previsto", input: { id: "p1", valor: 95.5 } };
+    expect(await say("u-1", pay)).toContain('"por_dia":"R$');
+    expect(await say("u-2", pay)).toContain('"ok":false');
+    expect(tables["transactions"]).toMatchObject([{ amount: 95.5, planned_item_id: "p1" }]);
   });
 });

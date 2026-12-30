@@ -27,7 +27,7 @@ function Reset() {
     const { error } = await supabase.auth.updateUser({ password: pw });
     if (error) { toast.error("O link pode ter expirado. Peça um novo."); return; }
     toast.success("Senha alterada!");
-    navigate({ to: "/chat" });
+    navigate({ to: "/hoje" });
   }
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-5">

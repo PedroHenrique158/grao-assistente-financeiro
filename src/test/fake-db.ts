@@ -8,6 +8,7 @@ export function fakeDb(tables: Record<string, Row[]>) {
     const filters: ((r: Row) => boolean)[] = [];
     const sorts: { col: string; asc: boolean }[] = [];
     let max = Infinity;
+    let skip = 0;
     let act: () => Row[] = () => {
       const out = rows.filter((r) => filters.every((f) => f(r)));
       out.sort((a, b) => {
@@ -17,7 +18,7 @@ export function fakeDb(tables: Record<string, Row[]>) {
         }
         return 0;
       });
-      return out.slice(0, max);
+      return out.slice(skip, skip + max);
     };
     const find = act;
     const add = (v: Row) => {
@@ -53,6 +54,9 @@ export function fakeDb(tables: Record<string, Row[]>) {
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
       order: (col: string, o: { ascending: boolean }) => (sorts.push({ col, asc: o.ascending }), q),
+      gte: (c: string, v: string) => (filters.push((r) => String(r[c]) >= v), q),
+      is: (c: string, v: null) => (filters.push((r) => (r[c] ?? null) === v), q),
+      range: (a: number, b: number) => ((skip = a), (max = b - a + 1), q),
       limit: (n: number) => ((max = n), q),
       single: one,
       maybeSingle: one,

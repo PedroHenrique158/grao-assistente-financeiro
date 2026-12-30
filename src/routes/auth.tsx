@@ -32,9 +32,9 @@ function AuthPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => data.session && navigate({ to: "/chat" }));
+    supabase.auth.getSession().then(({ data }) => data.session && navigate({ to: "/hoje" }));
     const { data } = supabase.auth.onAuthStateChange((ev, s) => {
-      if (ev === "SIGNED_IN" && s) navigate({ to: "/chat" });
+      if (ev === "SIGNED_IN" && s) navigate({ to: "/hoje" });
     });
     return () => data.subscription.unsubscribe();
   }, [navigate]);
