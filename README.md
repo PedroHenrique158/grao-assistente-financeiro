@@ -2,7 +2,11 @@
 
 [![Testes](https://github.com/PedroHenrique158/grao-assistente-financeiro/actions/workflows/testes.yml/badge.svg?branch=main)](https://github.com/PedroHenrique158/grao-assistente-financeiro/actions/workflows/testes.yml)
 
-**Quanto dá pra gastar hoje?** O Grão responde em um número, para quem recebe valores diferentes a cada mês. A pessoa conta o que entrou e o que saiu, como numa mensagem, e o app refaz a conta até o fim do mês.
+**É dia 1º e você tem R$ 900. O aluguel de R$ 600 vence no dia 10, e um cliente só paga R$ 1.200 no dia 20. Quanto dá pra gastar hoje?**
+
+Pela média do mês, R$ 50. Só que, gastando isso, **o aluguel não fecha**. O Grão responde **R$ 15,78**.
+
+Ele faz essa conta para quem tem renda variável. A pessoa só conta o que aconteceu, como numa mensagem: "troquei o pneu, 190".
 
 <img width="1440" height="900" alt="Página inicial do Grão com o título “Quanto dá pra gastar hoje?” e um celular mostrando R$ 62 por dia" src="public/caso/depois.webp" />
 
@@ -16,16 +20,14 @@
 
 A história completa, com antes e depois, está na página `/estudo-de-caso` do site. Defini o produto e as prioridades, prototipei com o Lovable e usei o Claude Code como par de programação.
 
-## Um exemplo da conta
-
-Um mês de 30 dias começa com R$ 900 em mãos. O aluguel de R$ 600 vence no dia 10, e um cliente paga R$ 1.200 no dia 20.
+## Por que R$ 15,78
 
 | | Por dia | No dia do aluguel |
 | --- | --- | --- |
-| Pela média do mês | R$ 50,00 | Sobram R$ 400. **Não paga** |
+| Pela média: (900 − 600 + 1.200) ÷ 30 | R$ 50,00 | Sobram R$ 400. **Não paga** |
 | Pelo Grão | R$ 15,78 | Paga, e o dinheiro chega até o dia 20 |
 
-Do dia 1º ao 19, antes de o cliente pagar, a conta é (900 − 600) ÷ 19 dias = R$ 15,78, arredondado para baixo. Quando o cliente paga, o Grão refaz a conta e o valor sobe. O exemplo tem [teste automático](src/lib/case-example.test.ts).
+Até o cliente pagar, no dia 20, são 19 dias com os R$ 300 que sobram do aluguel: (900 − 600) ÷ 19 = R$ 15,78, arredondado para baixo. Quando o cliente paga, o Grão refaz a conta e o valor sobe. O exemplo tem [teste automático](src/lib/case-example.test.ts).
 
 ## Telas
 
