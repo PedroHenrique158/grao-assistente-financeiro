@@ -108,8 +108,8 @@ function CaseStudy() {
         <p>
           <strong className="font-medium">A IA interpreta a frase. O código faz a conta.</strong> Um
           modelo de linguagem entende bem “troquei o pneu, 190”, mas pode errar uma soma e responder
-          com a mesma segurança. Por isso ele só escolhe qual ação executar, e todo valor em reais
-          sai de funções testadas.
+          com a mesma segurança. Por isso ele só lê o valor e escolhe a ação. Somas, saldos e o
+          valor do dia saem de funções testadas, e a pessoa pode corrigir o que ele leu errado.
         </p>
         <p>
           O custo dessa escolha é ter mais código. Em troca, dá para testar a regra do dinheiro sem

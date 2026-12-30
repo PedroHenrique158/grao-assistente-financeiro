@@ -6,7 +6,7 @@
 
 ## O que vale olhar
 
-- **A IA interpreta, o código calcula.** O modelo escolhe a ação; todo valor em reais sai de funções testadas. Veja [`budget.ts`](src/lib/budget.ts) e [`chat.server.ts`](src/lib/ai/chat.server.ts).
+- **A IA interpreta, o código calcula.** O modelo lê o valor na frase e escolhe a ação; somas, saldos e o valor do dia saem de funções testadas. Veja [`budget.ts`](src/lib/budget.ts) e [`chat.server.ts`](src/lib/ai/chat.server.ts).
 - **A conta respeita as datas.** O valor do dia é o maior que não deixa faltar dinheiro em nenhum dia até o fim do mês, e renda futura não conta antes de entrar. Os casos estão em [`budget.test.ts`](src/lib/budget.test.ts).
 - **O custo tem limite.** São 30 mensagens por pessoa por dia, contadas no banco. Se a contagem falha, a IA não é chamada.
 - **A pessoa controla os dados.** Dá para baixar tudo ou excluir a conta, e a página de privacidade diz quais empresas recebem as mensagens.
