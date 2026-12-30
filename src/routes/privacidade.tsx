@@ -20,6 +20,7 @@ const SECTIONS = [
       "Seu e-mail, seu nome e o objetivo que você escolheu.",
       "O saldo, as contas, os lançamentos e as metas que você informa.",
       "Nossa conversa e quantas mensagens você mandou hoje.",
+      "Durante o teste, quem administra o Grão vê em que dias você anotou, quantos lançamentos fez e quantos precisou corrigir.",
       "Não peço senha de banco nem acesso à sua conta bancária.",
     ],
   },

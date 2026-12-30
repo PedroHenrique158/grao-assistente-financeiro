@@ -124,6 +124,7 @@ Garantir boa experiência independentemente de idade, limitações visuais/motor
 
 ## Próximos passos
 
+- Testar com 5 a 10 pessoas de renda variável, seguindo o [roteiro do teste](docs/teste/README.md).
 - Mostrar o valor e a categoria para confirmação antes de salvar um lançamento interpretado pelo chat.
 - Evoluir os gráficos de acompanhamento mensal.
 - Avaliar suporte a múltiplos idiomas e moedas.
