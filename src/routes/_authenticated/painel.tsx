@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ArrowDownCircle, ArrowUpCircle, Lightbulb, Pencil, Trash2, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
+import { deleteTransaction, updateTransaction } from "@/lib/mutations";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetchGoals, fetchTransactions } from "@/lib/data";
 import {
-  buildInsights, CATEGORIES, formatBRL, formatDateBR, goalProgress, monthSummary, previousMonthKey, todayBR, type Transaction,
+  buildInsights, CATEGORIES, formatBRL, formatDateBR, goalProgress, inputBRL, monthSummary, parseBRL, previousMonthKey, todayBR, type Transaction,
 } from "@/lib/finance";
 
 export const Route = createFileRoute("/_authenticated/painel")({
@@ -41,9 +42,9 @@ function Dashboard() {
 
   async function remove(t: Transaction) {
     if (!confirm(`Apagar "${t.description || t.category}" de ${formatBRL(t.amount)}?`)) return;
-    const { error } = await supabase.from("transactions").delete().eq("id", t.id);
-    if (error) { toast.error("Não foi possível apagar."); return; }
-    toast.success("Lançamento apagado.");
+    const result = await deleteTransaction(supabase, t.id);
+    if (result.ok) toast.success("Lançamento apagado.");
+    else toast.error("Não foi possível apagar. A lista foi atualizada.");
     qc.invalidateQueries({ queryKey: ["transactions"] });
   }
 
@@ -166,15 +167,14 @@ function Stat({ icon: Icon, label, value, tone }: { icon: typeof Wallet; label: 
 
 function EditTx({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({ ...tx, amount: String(tx.amount) });
+  const [f, setF] = useState({ ...tx, amount: inputBRL(tx.amount) });
   async function save() {
-    const amount = Number(f.amount.replace(",", "."));
-    if (!(amount > 0)) { toast.error("Informe um valor maior que zero."); return; }
-    const { error } = await supabase
-      .from("transactions")
-      .update({ type: f.type, amount, category: f.category, description: f.description, occurred_on: f.occurred_on })
-      .eq("id", tx.id);
-    if (error) { toast.error("Não foi possível salvar."); return; }
+    const amount = parseBRL(f.amount);
+    if (amount === null) { toast.error("Informe um valor como 80 ou 1.234,56."); return; }
+    const result = await updateTransaction(supabase, tx.id, {
+      type: f.type, amount, category: f.category, description: f.description, occurred_on: f.occurred_on,
+    });
+    if (!result.ok) { toast.error("Não foi possível salvar. Confira se o lançamento ainda existe."); return; }
     toast.success("Lançamento corrigido.");
     qc.invalidateQueries({ queryKey: ["transactions"] });
     onClose();

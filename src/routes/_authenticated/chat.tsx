@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CheckCircle2, Pencil, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,7 +16,9 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { AgentAvatar } from "@/components/Logo";
 import { VoiceButton } from "@/components/VoiceButton";
-import { CATEGORIES, formatBRL, formatDateBR } from "@/lib/finance";
+import { fetchTransactionsByIds } from "@/lib/data";
+import { CATEGORIES, formatBRL, formatDateBR, inputBRL, parseBRL, type Category, type Transaction } from "@/lib/finance";
+import { deleteTransaction, updateTransaction } from "@/lib/mutations";
 
 export const Route = createFileRoute("/_authenticated/chat")({
   head: () => ({ meta: [{ title: "Conversar — Grão" }] }),
@@ -32,27 +33,48 @@ function ChatPage() {
       const { data, error } = await supabase
         .from("chat_messages")
         .select("message")
-        .order("created_at", { ascending: true })
+        .order("created_at", { ascending: false })
         .limit(200);
       if (error) throw error;
-      return (data ?? []).map((r) => r.message as unknown as UIMessage);
+      return (data ?? []).map((r) => r.message as unknown as UIMessage).reverse();
     },
+    // Relê ao voltar para a tela, mas nunca troca as mensagens durante a conversa.
     staleTime: Infinity,
+    gcTime: 0,
   });
   if (history.isPending) return <div className="p-6"><Shimmer>Carregando conversa…</Shimmer></div>;
-  return <ChatWindow initial={history.data ?? []} />;
+  if (history.isError)
+    return (
+      <div role="alert" className="space-y-3 p-6">
+        <p>Não consegui carregar sua conversa.</p>
+        <Button size="lg" onClick={() => history.refetch()}>Tentar de novo</Button>
+      </div>
+    );
+  return <ChatWindow initial={history.data} />;
 }
 
 const QUICK = ["Gastei R$ 45 no almoço hoje", "Recebi meu salário de R$ 3.500", "Quanto gastei este mês?", "Me dê uma dica de economia"];
 
 type ToolPart = { type: string; state?: string; input?: Record<string, unknown>; output?: Record<string, unknown> };
 
-function ToolNote({ part }: { part: ToolPart }) {
+/** Id do lançamento quando a parte da mensagem vira um cartão editável. */
+function cardTxId(part: { type: string }): string | null {
+  if (part.type !== "tool-registrar_transacao" && part.type !== "tool-corrigir_ultimo_lancamento") return null;
+  const { state, output } = part as ToolPart;
+  const id = state === "output-available" && output?.["ok"] !== false ? output?.["id"] : null;
+  return typeof id === "string" ? id : null;
+}
+
+function ToolNote({ part, saved }: { part: ToolPart; saved: Map<string, Transaction | null> | undefined }) {
   const name = part.type.replace("tool-", "");
   if (part.state !== "output-available") return <Shimmer className="text-sm">Anotando…</Shimmer>;
   if (part.output && part.output['ok'] === false) return <p className="text-sm text-destructive">Não consegui concluir essa ação.</p>;
-  if ((name === "registrar_transacao" || name === "corrigir_ultimo_lancamento") && part.output?.["id"]) {
-    return <TxCard data={part.output as unknown as TxOut} corrected={name === "corrigir_ultimo_lancamento"} />;
+  const txId = cardTxId(part);
+  if (txId) {
+    // Enquanto o banco não responde, mostra o que veio na mensagem.
+    const known = saved?.get(txId);
+    const current = known === undefined ? fromMessage(part.output as unknown as TxOut) : known;
+    return <TxCard tx={current} corrected={name === "corrigir_ultimo_lancamento"} />;
   }
   const labels: Record<string, string> = {
     corrigir_transacao: "Lançamento corrigido",
@@ -69,63 +91,75 @@ function ToolNote({ part }: { part: ToolPart }) {
   return null;
 }
 
-type TxOut = { id: string; tipo: string; valor: number; categoria: string; descricao: string; data?: string };
+type TxOut = { id: string; tipo: Transaction["type"]; valor: number; categoria: Category; descricao: string; data: string };
 
-function TxCard({ data, corrected }: { data: TxOut; corrected: boolean }) {
+const fromMessage = (o: TxOut): Transaction => ({
+  id: o.id, type: o.tipo, amount: o.valor, category: o.categoria, description: o.descricao, occurred_on: o.data,
+});
+
+function TxCard({ tx, corrected }: { tx: Transaction | null; corrected: boolean }) {
   const qc = useQueryClient();
-  const [tx, setTx] = useState(data);
-  const [state, setState] = useState<"view" | "edit" | "undone">("view");
-  const [valor, setValor] = useState(String(data.valor));
-  const [cat, setCat] = useState(data.categoria);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [valor, setValor] = useState("");
+  const [cat, setCat] = useState<Category>("Outros");
 
+  if (!tx)
+    return <div role="status" className="rounded-lg border bg-muted px-3 py-2 text-sm text-muted-foreground">Lançamento apagado. Ele não conta mais no seu mês.</div>;
+  const { id } = tx;
+
+  function edit(current: Transaction) {
+    setValor(inputBRL(current.amount));
+    setCat(current.category);
+    setEditing(true);
+  }
   async function undo() {
-    const { error } = await supabase.from("transactions").delete().eq("id", tx.id);
-    if (error) { toast.error("Não consegui desfazer."); return; }
-    setState("undone");
-    toast.success("Lançamento desfeito.");
-    qc.invalidateQueries({ queryKey: ["transactions"] });
+    setBusy(true);
+    const result = await deleteTransaction(supabase, id);
+    if (result.ok) toast.success("Lançamento desfeito.");
+    else toast.error("Não consegui desfazer. Confira se ele ainda existe.");
+    await qc.invalidateQueries({ queryKey: ["transactions"] });
+    setBusy(false);
   }
   async function save() {
-    const v = Number(valor.replace(",", "."));
-    if (!(v > 0)) { toast.error("Informe um valor maior que zero."); return; }
-    const { error } = await supabase.from("transactions").update({ amount: v, category: cat as (typeof CATEGORIES)[number] }).eq("id", tx.id);
-    if (error) { toast.error("Não consegui salvar."); return; }
-    setTx({ ...tx, valor: v, categoria: cat });
-    setState("view");
-    toast.success("Lançamento atualizado.");
-    qc.invalidateQueries({ queryKey: ["transactions"] });
+    const amount = parseBRL(valor);
+    if (amount === null) { toast.error("Informe um valor como 80 ou 1.234,56."); return; }
+    setBusy(true);
+    const result = await updateTransaction(supabase, id, { amount, category: cat });
+    if (result.ok) toast.success("Lançamento atualizado.");
+    else toast.error("Não consegui salvar. Confira se ele ainda existe.");
+    await qc.invalidateQueries({ queryKey: ["transactions"] });
+    setBusy(false);
+    if (result.ok) setEditing(false);
   }
-
-  if (state === "undone")
-    return <div role="status" className="rounded-lg border bg-muted px-3 py-2 text-sm text-muted-foreground">Lançamento desfeito.</div>;
 
   return (
     <div role="status" className="space-y-2 rounded-lg border bg-card p-3 text-sm">
       <div className="flex items-start gap-2">
         <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-income" aria-hidden />
         <div>
-          <p className="font-semibold">{corrected ? "Lançamento corrigido" : tx.tipo === "receita" ? "Receita registrada" : "Despesa registrada"}</p>
-          <p><strong>{formatBRL(tx.valor)}</strong> · {tx.categoria} · {tx.descricao}{tx.data ? ` · ${formatDateBR(tx.data)}` : ""}</p>
+          <p className="font-semibold">{corrected ? "Lançamento corrigido" : tx.type === "receita" ? "Receita registrada" : "Despesa registrada"}</p>
+          <p><strong>{formatBRL(tx.amount)}</strong> · {tx.category} · {tx.description} · {formatDateBR(tx.occurred_on)}</p>
         </div>
       </div>
-      {state === "edit" ? (
+      {editing ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1">Valor (R$)
             <Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className="h-11 w-28" />
           </label>
           <label className="flex flex-col gap-1">Categoria
-            <Select value={cat} onValueChange={setCat}>
+            <Select value={cat} onValueChange={(v) => setCat(v as Category)}>
               <SelectTrigger className="h-11 w-40"><SelectValue /></SelectTrigger>
               <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
             </Select>
           </label>
-          <Button size="lg" onClick={save}>Salvar</Button>
-          <Button size="lg" variant="ghost" onClick={() => setState("view")}>Cancelar</Button>
+          <Button size="lg" onClick={save} disabled={busy}>Salvar</Button>
+          <Button size="lg" variant="ghost" onClick={() => setEditing(false)}>Cancelar</Button>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" className="min-h-11" onClick={undo}><Undo2 className="size-4" aria-hidden /> Desfazer</Button>
-          <Button variant="outline" className="min-h-11" onClick={() => setState("edit")}><Pencil className="size-4" aria-hidden /> Editar</Button>
+          <Button variant="outline" className="min-h-11" onClick={undo} disabled={busy}><Undo2 className="size-4" aria-hidden /> Desfazer</Button>
+          <Button variant="outline" className="min-h-11" onClick={() => edit(tx)} disabled={busy}><Pencil className="size-4" aria-hidden /> Editar</Button>
         </div>
       )}
     </div>
@@ -133,6 +167,7 @@ function TxCard({ data, corrected }: { data: TxOut; corrected: boolean }) {
 }
 
 function ChatWindow({ initial }: { initial: UIMessage[] }) {
+  const qc = useQueryClient();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const transport = useMemo(
     () =>
@@ -149,6 +184,11 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
     id: "principal",
     messages: initial,
     transport,
+    // O assistente pode ter mudado qualquer lançamento ou meta.
+    onFinish: () => {
+      qc.invalidateQueries({ queryKey: ["transactions"] });
+      qc.invalidateQueries({ queryKey: ["goals"] });
+    },
     onError: (e) => {
       const m = e.message || "";
       if (m.includes("429")) toast.error("Muitas mensagens seguidas. Espere um pouco e tente de novo.");
@@ -157,6 +197,14 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
     },
   });
   const busy = status === "submitted" || status === "streaming";
+
+  const txIds = [...new Set(messages.flatMap((m) => m.parts.map(cardTxId)).filter((id) => id !== null))];
+  const saved = useQuery({
+    queryKey: ["transactions", "chat", txIds],
+    queryFn: () => fetchTransactionsByIds(txIds),
+    enabled: txIds.length > 0,
+    placeholderData: keepPreviousData,
+  });
 
   useEffect(() => {
     if (!busy) inputRef.current?.focus();
@@ -205,7 +253,7 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
                   {m.parts.map((p, i) => {
                     if (p.type === "text")
                       return m.role === "user" ? <span key={i}>{p.text}</span> : <MessageResponse key={i}>{p.text}</MessageResponse>;
-                    if (p.type.startsWith("tool-")) return <ToolNote key={i} part={p as ToolPart} />;
+                    if (p.type.startsWith("tool-")) return <ToolNote key={i} part={p as ToolPart} saved={saved.data} />;
                     return null;
                   })}
                 </MessageContent>

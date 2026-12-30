@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { fetchGoals } from "@/lib/data";
-import { formatBRL, formatDateBR, goalProgress, type Goal } from "@/lib/finance";
+import { formatBRL, formatDateBR, goalProgress, parseBRL, type Goal } from "@/lib/finance";
+import { addToGoal } from "@/lib/mutations";
 
 export const Route = createFileRoute("/_authenticated/metas")({
   head: () => ({ meta: [{ title: "Minhas metas — Grão" }] }),
@@ -29,8 +30,8 @@ function Goals() {
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    const target = Number(form.target.replace(/\./g, "").replace(",", "."));
-    if (!form.name.trim() || !(target > 0)) { toast.error("Dê um nome e um valor para a meta."); return; }
+    const target = parseBRL(form.target);
+    if (!form.name.trim() || target === null) { toast.error("Dê um nome e um valor para a meta, como 5.000 ou 1.234,56."); return; }
     const { error } = await supabase.from("goals").insert({ user_id: user.id, name: form.name.trim(), target_amount: target, deadline: form.deadline || null });
     if (error) { toast.error("Não foi possível criar a meta."); return; }
     toast.success("Meta criada!");
@@ -83,10 +84,10 @@ function GoalCard({ goal, onChange }: { goal: Goal; onChange: () => void }) {
   }
   async function add(e: FormEvent) {
     e.preventDefault();
-    const v = Number(amount.replace(",", "."));
-    if (!(v > 0)) return;
-    const { error } = await supabase.from("goals").update({ saved_amount: goal.saved_amount + v }).eq("id", goal.id);
-    if (error) { toast.error("Não foi possível guardar."); return; }
+    const v = parseBRL(amount);
+    if (v === null) { toast.error("Informe um valor como 80 ou 1.234,56."); return; }
+    const result = await addToGoal(supabase, goal.id, v);
+    if (!result.ok) { toast.error("Não foi possível guardar. Confira a meta e tente de novo."); onChange(); return; }
     toast.success(`${formatBRL(v)} guardado em ${goal.name}.`);
     setAmount("");
     onChange();

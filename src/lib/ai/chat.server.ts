@@ -1,10 +1,11 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { createClient } from "@supabase/supabase-js";
-import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
+import { convertToModelMessages, generateId, stepCountIs, streamText, tool, type UIMessage } from "ai";
 import { z } from "zod/v4";
 
 import type { Database } from "@/integrations/supabase/types";
-import { analyzeTransactions, CATEGORIES, formatBRL, monthSummary, previousMonthKey, todayBR, type Transaction } from "@/lib/finance";
+import { analyzeTransactions, CATEGORIES, formatBRL, monthSummary, previousMonthKey, roundCents, todayBR, type Transaction } from "@/lib/finance";
+import { addToGoal, BAD_AMOUNT, deleteTransaction, updateTransaction } from "@/lib/mutations";
 import {
   createLovableAiGatewayRunIdFetch,
   getLovableAiGatewayRunId,
@@ -47,6 +48,7 @@ Regras:
 - Para perguntas analíticas (ex.: "quanto gastei com Saúde nos últimos 3 meses?", "qual meu maior gasto do mês passado?", "gastos acima de R$ 100"), use consultar_gastos. Converta períodos relativos em datas AAAA-MM-DD a partir de hoje (mês passado = primeiro ao último dia do mês anterior; últimos 3 meses = do dia 1 de dois meses atrás até hoje). Responda com os números retornados pela ferramenta, sem recalcular nem inventar, e diga o período usado.
 - Para resumo geral do mês ou dicas, use resumo_do_mes e dê no máximo 3 recomendações práticas e concretas com números.
 - Para metas use criar_meta, listar_metas e guardar_na_meta.
+- Se uma ferramenta devolver ok = false, diga que não deu certo e por quê. Nunca confirme uma ação que falhou.
 - Se o valor não estiver claro, pergunte antes de registrar. Nunca invente valores.
 - Use valores no formato R$ 1.234,56. Respostas curtas.`;
 }
@@ -101,14 +103,16 @@ export async function handleChat(request: Request): Promise<Response> {
         data: z.string().nullable().describe("AAAA-MM-DD somente se o usuário disse a data; senão null"),
       }),
       execute: async (i) => {
+        const valor = roundCents(i.valor);
+        if (!(valor > 0)) return { ok: false, erro: BAD_AMOUNT };
         const occurred = i.data && /^\d{4}-\d{2}-\d{2}$/.test(i.data) ? i.data : todayBR();
         const { data, error } = await supabase
           .from("transactions")
-          .insert({ user_id: userId, type: i.tipo, amount: i.valor, category: i.categoria, description: i.descricao, occurred_on: occurred })
+          .insert({ user_id: userId, type: i.tipo, amount: valor, category: i.categoria, description: i.descricao, occurred_on: occurred })
           .select("id")
           .single();
         if (error) return { ok: false, erro: error.message };
-        return { ok: true, id: data.id, ...i, data: occurred };
+        return { ok: true, id: data.id, ...i, valor, data: occurred };
       },
     }),
     listar_transacoes: tool({
@@ -137,12 +141,11 @@ export async function handleChat(request: Request): Promise<Response> {
       execute: async (i) => {
         const patch: Database["public"]["Tables"]["transactions"]["Update"] = {};
         if (i.tipo) patch.type = i.tipo;
-        if (i.valor) patch.amount = i.valor;
+        if (i.valor !== null) patch.amount = i.valor;
         if (i.categoria) patch.category = i.categoria;
         if (i.descricao) patch.description = i.descricao;
         if (i.data) patch.occurred_on = i.data;
-        const { error } = await supabase.from("transactions").update(patch).eq("id", i.id);
-        return error ? { ok: false, erro: error.message } : { ok: true };
+        return updateTransaction(supabase, i.id, patch);
       },
     }),
     corrigir_ultimo_lancamento: tool({
@@ -164,23 +167,20 @@ export async function handleChat(request: Request): Promise<Response> {
         if (e1 || !last) return { ok: false, erro: e1?.message ?? "Nenhum lançamento encontrado." };
         const patch: Database["public"]["Tables"]["transactions"]["Update"] = {};
         if (i.tipo) patch.type = i.tipo;
-        if (i.valor) patch.amount = i.valor;
+        if (i.valor !== null) patch.amount = i.valor;
         if (i.categoria) patch.category = i.categoria;
         if (i.descricao) patch.description = i.descricao;
         if (i.data) patch.occurred_on = i.data;
-        const { error } = await supabase.from("transactions").update(patch).eq("id", last.id);
-        if (error) return { ok: false, erro: error.message };
+        const result = await updateTransaction(supabase, last.id, patch);
+        if (!result.ok) return result;
         const m = { ...last, ...patch };
-        return { ok: true, id: last.id, tipo: m.type, valor: Number(m.amount), categoria: m.category, descricao: m.description, data: m.occurred_on };
+        return { ok: true, id: last.id, tipo: m.type, valor: roundCents(Number(m.amount)), categoria: m.category, descricao: m.description, data: m.occurred_on };
       },
     }),
     apagar_transacao: tool({
       description: "Apaga um lançamento pelo id.",
       inputSchema: z.object({ id: z.string() }),
-      execute: async ({ id }) => {
-        const { error } = await supabase.from("transactions").delete().eq("id", id);
-        return error ? { ok: false, erro: error.message } : { ok: true };
-      },
+      execute: ({ id }) => deleteTransaction(supabase, id),
     }),
     resumo_do_mes: tool({
       description: "Resumo financeiro do mês atual e do anterior: receitas, despesas, saldo e gastos por categoria.",
@@ -227,10 +227,12 @@ export async function handleChat(request: Request): Promise<Response> {
       description: "Cria uma meta financeira.",
       inputSchema: z.object({ nome: z.string(), valor_alvo: z.number(), prazo: z.string().nullable().describe("AAAA-MM-DD ou null") }),
       execute: async (i) => {
+        const alvo = roundCents(i.valor_alvo);
+        if (!(alvo > 0)) return { ok: false, erro: BAD_AMOUNT };
         const { error } = await supabase
           .from("goals")
-          .insert({ user_id: userId, name: i.nome, target_amount: i.valor_alvo, deadline: i.prazo });
-        return error ? { ok: false, erro: error.message } : { ok: true, alvo: formatBRL(i.valor_alvo) };
+          .insert({ user_id: userId, name: i.nome, target_amount: alvo, deadline: i.prazo });
+        return error ? { ok: false, erro: error.message } : { ok: true, alvo: formatBRL(alvo) };
       },
     }),
     listar_metas: tool({
@@ -245,11 +247,8 @@ export async function handleChat(request: Request): Promise<Response> {
       description: "Adiciona um valor guardado a uma meta existente.",
       inputSchema: z.object({ id: z.string(), valor: z.number() }),
       execute: async ({ id, valor }) => {
-        const { data: g, error } = await supabase.from("goals").select("saved_amount").eq("id", id).single();
-        if (error) return { ok: false, erro: error.message };
-        const saved = Number(g.saved_amount) + valor;
-        const { error: e2 } = await supabase.from("goals").update({ saved_amount: saved }).eq("id", id);
-        return e2 ? { ok: false, erro: e2.message } : { ok: true, guardado: formatBRL(saved) };
+        const result = await addToGoal(supabase, id, valor);
+        return result.ok ? { ok: true, guardado: formatBRL(result.saved) } : result;
       },
     }),
   };
@@ -283,6 +282,8 @@ export async function handleChat(request: Request): Promise<Response> {
   return withLovableAiGatewayRunIdHeader(
     result.toUIMessageStreamResponse({
       originalMessages: messages,
+      // Sem isto o id fica vazio e cada resposta salva substitui a anterior.
+      generateMessageId: generateId,
       sendReasoning: false,
       onFinish: async ({ responseMessage }) => {
         const { error } = await supabase.from("chat_messages").upsert(

@@ -13,6 +13,21 @@ export async function fetchTransactions(): Promise<Transaction[]> {
   return (data ?? []).map((t) => ({ ...t, amount: Number(t.amount) })) as Transaction[];
 }
 
+/** Situação atual de lançamentos citados na conversa. Os apagados vêm como null. */
+export async function fetchTransactionsByIds(ids: string[]): Promise<Map<string, Transaction | null>> {
+  const found = new Map<string, Transaction | null>(ids.map((id) => [id, null]));
+  // Em lotes, para o endereço da consulta não ficar longo demais.
+  for (let i = 0; i < ids.length; i += 50) {
+    const { data, error } = await supabase
+      .from("transactions")
+      .select("id, type, amount, category, description, occurred_on")
+      .in("id", ids.slice(i, i + 50));
+    if (error) throw error;
+    for (const t of data ?? []) found.set(t.id, { ...t, amount: Number(t.amount) } as Transaction);
+  }
+  return found;
+}
+
 export async function fetchGoals(): Promise<Goal[]> {
   const { data, error } = await supabase
     .from("goals")
