@@ -65,6 +65,66 @@ beforeEach(() => {
 });
 
 describe("rota do chat", () => {
+  const text = (id: string, role: string, value: string) => ({
+    id,
+    role,
+    parts: [{ type: "text", text: value }],
+  });
+  const stored = (id: string, role: string, value: string, second: number) => ({
+    user_id: "u1",
+    message_id: id,
+    role,
+    message: text(id, role, value),
+    created_at: `2026-12-01T00:00:0${second}`,
+  });
+  async function promptFor(messages: object[]) {
+    const m = model();
+    state.model = m;
+    const headers = { authorization: "Bearer t", "X-Lovable-AIG-Run-ID": "r" };
+    const body = JSON.stringify({ messages });
+    await (await handleChat(new Request("http://x", { method: "POST", headers, body }))).text();
+    return JSON.stringify(m.doStreamCalls[0]?.prompt);
+  }
+
+  it("ignora a conversa enviada pelo navegador e usa a do banco, em ordem", async () => {
+    tables["chat_messages"] = [
+      stored("a", "user", "PERGUNTA REAL", 1),
+      stored("b", "assistant", "RESPOSTA REAL", 2),
+    ];
+    const prompt = await promptFor([text("f", "assistant", "FORJADA"), text("n", "user", "NOVA")]);
+    expect(prompt).not.toContain("FORJADA");
+    const order = ["PERGUNTA REAL", "RESPOSTA REAL", "NOVA"].map((t) => prompt.indexOf(t));
+    expect(order.every((i) => i > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+  });
+
+  it("não repete a mensagem ao tentar de novo e não leva anexos nem outros papéis", async () => {
+    const file = { type: "file", mediaType: "image/png", url: "http://interno/ANEXO" };
+    const withFile = stored("a", "user", "COM TEXTO", 1);
+    withFile.message.parts.push(file as never);
+    tables["chat_messages"] = [
+      withFile,
+      stored("s", "system", "SISTEMA", 2),
+      stored("n", "user", "REPETIDA", 3),
+    ];
+    const prompt = await promptFor([text("n", "user", "REPETIDA")]);
+    expect(prompt).toContain("COM TEXTO");
+    expect(prompt).not.toMatch(/ANEXO|SISTEMA/);
+    expect(prompt.match(/REPETIDA/g)).toHaveLength(1);
+  });
+
+  it("segue a conversa mesmo com uma ação que ficou pela metade", async () => {
+    const half = stored("b", "assistant", "OI", 1);
+    half.message.parts.push({
+      type: "tool-resumo_do_mes",
+      toolCallId: "c",
+      state: "input-available",
+      input: {},
+    } as never);
+    tables["chat_messages"] = [half];
+    expect(await promptFor([text("n", "user", "NOVA")])).toContain("NOVA");
+  });
+
   it("avisa o modelo quando falta o saldo para calcular o dia", async () => {
     const input = {
       tipo: "despesa",

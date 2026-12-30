@@ -9,6 +9,7 @@ import { computeBudget, monthForDay } from "@/lib/budget";
 import { loadBudget, savePlanned, settlePlanned } from "@/lib/budget-data";
 import { DAILY_MESSAGES, MAX_MESSAGE_CHARS, recentThatFit } from "@/lib/chat-limits";
 import { addToGoal, BAD_AMOUNT, deleteTransaction, updateTransaction } from "@/lib/mutations";
+import { loadHistory } from "./chat-history";
 import {
   createLovableAiGatewayRunIdFetch,
   getLovableAiGatewayRunId,
@@ -93,14 +94,25 @@ export async function handleChat(request: Request): Promise<Response> {
   } catch {
     return json(400, "Pedido inválido.");
   }
-  const messages = Array.isArray(body.messages) ? recentThatFit(body.messages) : [];
-  const last = messages.at(-1);
-  if (last?.role !== "user" || !Array.isArray(last.parts)) return json(400, "Mensagem vazia.");
+  // Do navegador vale só a mensagem nova. O resto da conversa vem do banco.
+  const sent = Array.isArray(body.messages) ? body.messages.at(-1) : undefined;
+  if (sent?.role !== "user" || !Array.isArray(sent.parts)) return json(400, "Mensagem vazia.");
+  if (typeof sent.id !== "string" || !sent.id || sent.id.length > 100) return json(400, "Pedido inválido.");
   // Só texto: um anexo passaria por fora do limite de tamanho.
-  const typed = last.parts.map((p) => (p.type === "text" ? p.text : null));
+  const typed = sent.parts.map((p) => (p?.type === "text" && typeof p.text === "string" ? p.text : null));
   if (typed.includes(null)) return json(400, "Por enquanto eu só entendo texto.");
   if (typed.join("").length > MAX_MESSAGE_CHARS)
     return json(413, `Essa mensagem ficou longa demais. O máximo é ${MAX_MESSAGE_CHARS} caracteres.`);
+
+  const last: UIMessage = { id: sent.id, role: "user", parts: [{ type: "text", text: typed.join("") }] };
+
+  let messages: UIMessage[];
+  try {
+    messages = recentThatFit([...(await loadHistory(supabase, last.id)), last]);
+  } catch (e) {
+    console.error("load history failed", e);
+    return json(503, "O assistente está indisponível agora. Tente mais tarde.");
+  }
 
   // Conta antes de chamar a IA. Se a contagem falhar, não responde: seria gasto sem limite.
   const { data: used, error: usageError } = await supabase.rpc("use_chat_message");
@@ -383,7 +395,7 @@ export async function handleChat(request: Request): Promise<Response> {
   const result = streamText({
     model: provider.responses(MODEL),
     instructions: instructions(profile?.display_name ?? null, profile?.main_goal ?? null),
-    messages: await convertToModelMessages(messages),
+    messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
     tools,
     stopWhen: stepCountIs(6),
     abortSignal: request.signal,
