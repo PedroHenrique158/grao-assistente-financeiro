@@ -1,5 +1,7 @@
 # Grão
 
+[![Testes](https://github.com/PedroHenrique158/grao-assistente-financeiro/actions/workflows/testes.yml/badge.svg?branch=main)](https://github.com/PedroHenrique158/grao-assistente-financeiro/actions/workflows/testes.yml)
+
 **Quanto dá pra gastar hoje?** O Grão responde em um número, para quem recebe valores diferentes a cada mês. A pessoa conta o que entrou e o que saiu, como numa mensagem, e o app refaz a conta até o fim do mês.
 
 <img width="1440" height="900" alt="Página inicial do Grão com o título “Quanto dá pra gastar hoje?” e um celular mostrando R$ 62 por dia" src="public/caso/depois.webp" />
@@ -31,6 +33,10 @@ flowchart LR
 - **Chat:** a aplicação valida a sessão, chama o gateway de IA do Lovable no servidor e usa ferramentas como `registrar_transacao` e `consultar_gastos`.
 - **Dados:** Supabase Auth e PostgreSQL. As migrações versionadas definem políticas de acesso por usuário (RLS). As consultas usam dados registrados, mas a interpretação da pergunta e a redação da resposta ainda podem falhar.
 
+## Por que o `.env` está no repositório
+
+O Lovable versiona esse arquivo. Ele só tem o endereço e a chave **publicável** do Supabase, que o navegador de qualquer visitante já recebe. O que protege os dados são as políticas de acesso por usuário (RLS) no banco. A chave da IA e a chave administrativa do banco ficam no servidor, fora do Git.
+
 ## Como rodar
 
 Você vai precisar de [Bun](https://bun.sh/), de um projeto Supabase de desenvolvimento e, para usar o chat, de acesso ao gateway de IA do Lovable.
@@ -51,6 +57,8 @@ bun install --frozen-lockfile
 ```bash
 bun run test
 ```
+
+A cada pull request e a cada mudança na `main`, o GitHub confere os tipos, roda os testes e faz o build.
 
 O repositório inclui testes do valor por dia, da leitura de valores em português, do chat com um modelo falso, da cópia dos dados e das telas principais. Eles não usam o Supabase nem a IA reais. Em 30/12/2026, o fluxo completo foi conferido à mão no ambiente de prévia: cadastro, registro pelo chat, valor do dia, cópia dos lançamentos e exclusão da conta.
 
