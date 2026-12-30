@@ -43,7 +43,7 @@ function Goals() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">Minhas metas</h1>
+        <h1 className="text-4xl">Minhas metas</h1>
         <Button size="lg" onClick={() => setOpen((o) => !o)} aria-expanded={open}><Plus className="size-5" aria-hidden /> Nova meta</Button>
       </div>
 
@@ -102,7 +102,7 @@ function GoalCard({ goal, onChange }: { goal: Goal; onChange: () => void }) {
     <Card><CardContent className="space-y-3 py-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">{goal.name}</h2>
+          <h2 className="text-xl">{goal.name}</h2>
           <p className="text-sm text-muted-foreground">{goal.deadline ? `Prazo: ${formatDateBR(goal.deadline)}` : "Sem prazo definido"}</p>
         </div>
         <Button variant="ghost" size="icon" className="size-11" aria-label={`Apagar meta ${goal.name}`} onClick={remove}><Trash2 className="size-5" /></Button>

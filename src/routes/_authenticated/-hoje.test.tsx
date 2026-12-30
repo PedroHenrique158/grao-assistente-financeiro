@@ -64,18 +64,18 @@ it("três perguntas levam ao valor por dia", async () => {
   type(/Conta, carteira/, "3.000");
   press("Ver quanto dá por dia");
   await screen.findByText("Quanto dá pra gastar hoje");
-  expect(total()).toContain("R$ 100por");
+  expect(total()).toContain("R$100por");
 });
 
 it("pagar a conta registra o gasto e não muda o valor por dia", async () => {
   configured();
   open();
   await screen.findByText("Aluguel");
-  expect(total()).toContain("R$ 50por");
+  expect(total()).toContain("R$50por");
   press("Paguei");
   press("Confirmar");
   await screen.findByText(/^Paga/);
-  expect(total()).toContain("R$ 50por");
+  expect(total()).toContain("R$50por");
   expect(tables["transactions"]).toMatchObject([
     { amount: 800, type: "despesa", planned_item_id: "aluguel", planned_month: "2026-12-01" },
   ]);
@@ -99,5 +99,5 @@ it("usa o lançamento já anotado em vez de contar duas vezes", async () => {
   press("Confirmar");
   await waitFor(() => expect(tables["transactions"]![0]!["planned_item_id"]).toBe("aluguel"));
   expect(tables["transactions"]).toHaveLength(1);
-  await waitFor(() => expect(total()).toContain("R$ 50por"));
+  await waitFor(() => expect(total()).toContain("R$50por"));
 });

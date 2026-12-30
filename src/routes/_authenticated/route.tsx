@@ -39,12 +39,12 @@ function AppShell() {
               key={to}
               to={to}
               className={cn(
-                "flex min-h-12 items-center gap-3 rounded-lg px-3 text-base font-medium text-foreground hover:bg-sidebar-accent",
-                path === to && "bg-primary text-primary-foreground hover:bg-primary",
+                "flex min-h-12 items-center gap-3 rounded-full px-4 text-base text-muted-foreground hover:text-foreground",
+                path === to && "bg-sidebar-accent text-foreground",
               )}
               aria-current={path === to ? "page" : undefined}
             >
-              <Icon className="size-5" aria-hidden />
+              <Icon className={cn("size-5", path === to && "text-primary")} strokeWidth={1.5} aria-hidden />
               {label}
             </Link>
           ))}
@@ -55,7 +55,7 @@ function AppShell() {
       </main>
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-card md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-background md:hidden"
       >
         {NAV.map(({ to, label, icon: Icon }) => (
           <Link
@@ -63,11 +63,11 @@ function AppShell() {
             to={to}
             aria-current={path === to ? "page" : undefined}
             className={cn(
-              "flex min-h-16 flex-col items-center justify-center gap-1 text-sm font-medium text-muted-foreground",
-              path === to && "text-primary",
+              "flex min-h-16 flex-col items-center justify-center gap-1 text-sm text-muted-foreground",
+              path === to && "text-foreground",
             )}
           >
-            <Icon className="size-6" aria-hidden />
+            <Icon className={cn("size-6", path === to && "text-primary")} strokeWidth={1.5} aria-hidden />
             {label}
           </Link>
         ))}

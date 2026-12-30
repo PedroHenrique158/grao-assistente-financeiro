@@ -107,7 +107,7 @@ function TxCard({ tx, corrected }: { tx: Transaction | null; corrected: boolean 
   const [cat, setCat] = useState<Category>("Outros");
 
   if (!tx)
-    return <div role="status" className="rounded-lg border bg-muted px-3 py-2 text-sm text-muted-foreground">Lançamento apagado. Ele não conta mais no seu mês.</div>;
+    return <div role="status" className="rounded-2xl border px-3 py-2 text-sm text-muted-foreground">Lançamento apagado. Ele não conta mais no seu mês.</div>;
   const { id } = tx;
 
   function edit(current: Transaction) {
@@ -136,11 +136,11 @@ function TxCard({ tx, corrected }: { tx: Transaction | null; corrected: boolean 
   }
 
   return (
-    <div role="status" className="space-y-2 rounded-lg border bg-card p-3 text-sm">
+    <div role="status" className="space-y-2 rounded-2xl border p-4 text-sm">
       <div className="flex items-start gap-2">
         <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-income" aria-hidden />
         <div>
-          <p className="font-semibold">{corrected ? "Lançamento corrigido" : tx.type === "receita" ? "Receita registrada" : "Despesa registrada"}</p>
+          <p className="font-medium">{corrected ? "Lançamento corrigido" : tx.type === "receita" ? "Receita registrada" : "Despesa registrada"}</p>
           <p><strong>{formatBRL(tx.amount)}</strong> · {tx.category} · {tx.description} · {formatDateBR(tx.occurred_on)}</p>
         </div>
       </div>
@@ -230,7 +230,7 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <AgentAvatar />
         <div>
-          <h1 className="text-lg font-bold leading-tight">Grão</h1>
+          <h1 className="text-lg font-medium leading-tight">Grão</h1>
           <p className="text-sm text-muted-foreground">Seu assistente financeiro</p>
         </div>
       </header>
@@ -248,7 +248,7 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
                 <MessageContent
                   className={
                     m.role === "user"
-                      ? "bg-primary text-base text-primary-foreground"
+                      ? "text-base"
                       : "gap-2 bg-transparent text-base text-foreground"
                   }
                 >
@@ -267,9 +267,9 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
         <ConversationScrollButton aria-label="Ir para o fim da conversa" />
       </Conversation>
       <div className="space-y-3 border-t bg-background p-3">
-        <Suggestions aria-label="Sugestões rápidas">
+        <Suggestions aria-label="Sugestões rápidas" className="flex-nowrap overflow-x-auto [scrollbar-width:none] md:flex-wrap">
           {QUICK.map((q) => (
-            <Suggestion key={q} suggestion={q} onClick={send} disabled={busy} className="min-h-11 text-sm" />
+            <Suggestion key={q} suggestion={q} onClick={send} disabled={busy} className="min-h-11 shrink-0 text-sm" />
           ))}
         </Suggestions>
         <PromptInput onSubmit={(msg) => send(msg.text ?? "")}>

@@ -15,10 +15,6 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: description },
     ],
     links: [
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Geist:wght@300..600&display=swap",
-      },
       { rel: "stylesheet", href: landingCss },
     ],
   }),

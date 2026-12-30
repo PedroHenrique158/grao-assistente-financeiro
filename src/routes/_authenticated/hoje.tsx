@@ -39,7 +39,9 @@ export const Route = createFileRoute("/_authenticated/hoje")({
 const brl = (cents: number) => formatBRL(cents / 100);
 /** Número grande sem centavos, sempre para baixo; valores pequenos mostram tudo. */
 const headline = (cents: number) =>
-  cents < 1000 ? brl(cents) : `R$ ${Math.floor(cents / 100).toLocaleString("pt-BR")}`;
+  cents > 0 && cents < 1000
+    ? inputBRL(cents / 100)
+    : Math.floor(cents / 100).toLocaleString("pt-BR");
 const dayMonth = (iso: string) => formatDateBR(iso).slice(0, 5);
 const dayOf = (iso: string) => Number(iso.slice(8));
 const BAD_VALUE = "Informe um valor como 80 ou 1.234,56.";
@@ -89,20 +91,23 @@ function DayView({ data }: { data: BudgetData }) {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-8 px-4 py-6">
       <div className="grid items-center gap-8 lg:grid-cols-2">
-        <section aria-labelledby="dia" className="space-y-4">
+        <section aria-labelledby="dia" className="space-y-4 text-center lg:text-left">
           <h1 id="dia" className="text-lg text-muted-foreground">
             Quanto dá pra gastar hoje
           </h1>
           <p>
-            <strong className="font-display text-6xl font-bold tabular-nums sm:text-7xl">
-              {headline(b.perDayCents)}
+            <strong className="flex items-start justify-center gap-2 font-light tabular-nums lg:justify-start">
+              <span className="mt-2 text-3xl text-muted-foreground">R$</span>
+              <span className="text-7xl leading-none tracking-tighter sm:text-8xl">
+                {headline(b.perDayCents)}
+              </span>
             </strong>
-            <span className="mt-1 block text-lg">
+            <span className="mt-3 block text-lg text-muted-foreground">
               {b.until === today ? "pra usar hoje" : `por dia, até o dia ${dayOf(b.until)}`}
             </span>
           </p>
           <Explain b={b} />
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap justify-center gap-3 lg:justify-start">
             <Button asChild size="lg" className="h-12">
               <Link to="/chat">Contar um gasto</Link>
             </Button>
@@ -137,7 +142,7 @@ function DayView({ data }: { data: BudgetData }) {
         ].map(([label, value]) => (
           <div key={label} className="flex justify-between gap-3 sm:block">
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="text-lg font-bold tabular-nums">{brl(Number(value) || 0)}</dd>
+            <dd className="text-lg font-medium tabular-nums">{brl(Number(value) || 0)}</dd>
           </div>
         ))}
       </dl>
@@ -146,9 +151,7 @@ function DayView({ data }: { data: BudgetData }) {
         {lists.map(({ kind, list, later }) => (
           <section key={kind} className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-xl font-bold">
-                {kind === "conta" ? "Contas" : "Dinheiro pra entrar"}
-              </h2>
+              <h2 className="text-xl">{kind === "conta" ? "Contas" : "Dinheiro pra entrar"}</h2>
               <Button
                 variant="outline"
                 className="min-h-11"
@@ -275,7 +278,7 @@ function OccurrenceRow({ o, data }: { o: Occurrence; data: BudgetData }) {
             {o.item.month === null && ", todo mês"}
           </p>
         </div>
-        <span className={`tabular-nums ${done ? "text-muted-foreground" : "font-bold"}`}>
+        <span className={`tabular-nums ${done ? "text-muted-foreground" : "font-medium"}`}>
           {brl(o.cents)}
         </span>
         {done ? (
@@ -433,7 +436,7 @@ function ItemForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-xl border bg-card p-4">
+    <form onSubmit={submit} className="grid gap-4 rounded-3xl border p-5 text-left">
       <div className="grid gap-2">
         <Label htmlFor={`n-${id}`}>{bill ? "Conta" : "De onde vem"}</Label>
         <Input
@@ -520,7 +523,7 @@ function BalanceForm({ initial, onDone }: { initial?: number; onDone?: () => voi
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form onSubmit={submit} className="grid gap-4 text-left">
       <div className="grid gap-2">
         <Label htmlFor="saldo" className="text-base">
           Conta, carteira e dinheiro na mão (R$)
@@ -576,7 +579,7 @@ function Setup() {
       {ask ? (
         <>
           <div className="space-y-2">
-            <h1 className="text-3xl font-bold">{ask.title}</h1>
+            <h1 className="text-4xl">{ask.title}</h1>
             <p className="text-muted-foreground">{ask.text}</p>
           </div>
           {list.length > 0 && (
@@ -589,7 +592,7 @@ function Setup() {
                         {i.name}
                         <span className="block text-sm text-muted-foreground">Dia {i.due_day}</span>
                       </span>
-                      <strong className="tabular-nums">{formatBRL(i.amount)}</strong>
+                      <strong className="font-medium tabular-nums">{formatBRL(i.amount)}</strong>
                       <ItemActions item={i} />
                     </li>
                   ))}
@@ -602,7 +605,7 @@ function Setup() {
       ) : (
         <>
           <div className="space-y-2">
-            <h1 className="text-3xl font-bold">Quanto você tem hoje?</h1>
+            <h1 className="text-4xl">Quanto você tem hoje?</h1>
             <p className="text-muted-foreground">
               O que está com você agora, já sem o que gastou. Não precisa conectar banco.
             </p>

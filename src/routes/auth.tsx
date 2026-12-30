@@ -6,7 +6,7 @@ import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Logo } from "@/components/Logo";
+import { AuthFrame } from "@/components/AuthFrame";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -72,9 +72,8 @@ function AuthPage() {
   const titles: Record<Mode, string> = { entrar: "Entrar na sua conta", criar: "Criar sua conta", esqueci: "Recuperar senha" };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-5 py-10">
-      <Logo />
-      <h1 className="text-3xl font-bold">{titles[mode]}</h1>
+    <AuthFrame>
+      <h1 className="text-4xl">{titles[mode]}</h1>
       {mode !== "esqueci" && (
         <>
           <Button variant="outline" size="lg" className="h-12 text-base" onClick={google}>
@@ -96,14 +95,14 @@ function AuthPage() {
           {busy ? "Aguarde…" : mode === "entrar" ? "Entrar" : mode === "criar" ? "Criar conta" : "Enviar link"}
         </Button>
       </form>
-      {notice && <p role="status" className="rounded-lg border border-primary bg-secondary p-4 text-base">{notice}</p>}
+      {notice && <p role="status" className="rounded-2xl border border-primary p-4 text-base">{notice}</p>}
       <div className="flex flex-col gap-2 text-base">
         {mode === "entrar" && (<>
-          <button className="min-h-11 text-left font-medium text-primary underline" onClick={() => setMode("esqueci")}>Esqueci minha senha</button>
-          <button className="min-h-11 text-left font-medium text-primary underline" onClick={() => setMode("criar")}>Não tem conta? Criar agora</button>
+          <button className="min-h-11 text-left underline underline-offset-4 decoration-input hover:decoration-primary" onClick={() => setMode("esqueci")}>Esqueci minha senha</button>
+          <button className="min-h-11 text-left underline underline-offset-4 decoration-input hover:decoration-primary" onClick={() => setMode("criar")}>Não tem conta? Criar agora</button>
         </>)}
-        {mode !== "entrar" && <button className="min-h-11 text-left font-medium text-primary underline" onClick={() => setMode("entrar")}>Já tenho conta. Entrar</button>}
+        {mode !== "entrar" && <button className="min-h-11 text-left underline underline-offset-4 decoration-input hover:decoration-primary" onClick={() => setMode("entrar")}>Já tenho conta. Entrar</button>}
       </div>
-    </div>
+    </AuthFrame>
   );
 }

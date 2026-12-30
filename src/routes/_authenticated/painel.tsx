@@ -52,7 +52,7 @@ function Dashboard() {
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6">
-      <h1 className="text-3xl font-bold">Resumo do mês</h1>
+      <h1 className="text-4xl">Resumo do mês</h1>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat icon={ArrowUpCircle} label="Entrou" value={s.income} tone="text-income" />
@@ -67,7 +67,7 @@ function Dashboard() {
         </CardContent></Card>
       ) : (
         <>
-          <Card className="border-accent bg-accent/40">
+          <Card>
             <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Lightbulb className="size-5" aria-hidden /> Dicas do Grão</CardTitle></CardHeader>
             <CardContent>
               {tips.length ? (
@@ -81,7 +81,7 @@ function Dashboard() {
             </CardContent>
           </Card>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
             <Card>
               <CardHeader><CardTitle className="text-lg">Onde você mais gastou</CardTitle></CardHeader>
               <CardContent className="space-y-3">
@@ -103,7 +103,7 @@ function Dashboard() {
                     <XAxis dataKey="mes" tickLine={false} axisLine={false} />
                     <YAxis hide />
                     <ChartTooltip content={<ChartTooltipContent formatter={(v) => formatBRL(Number(v))} />} />
-                    <Bar dataKey="gastos" fill="var(--color-gastos)" radius={6} />
+                    <Bar dataKey="gastos" fill="var(--color-gastos)" radius={12} maxBarSize={28} />
                   </BarChart>
                 </ChartContainer>
               </CardContent>
@@ -129,12 +129,12 @@ function Dashboard() {
             <CardContent>
               <ul className="divide-y">
                 {list.slice(0, 15).map((t) => (
-                  <li key={t.id} className="flex items-center gap-3 py-3">
+                  <li key={t.id} className="flex items-center gap-1 py-3 sm:gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-medium">{t.description || t.category}</p>
-                      <p className="text-sm text-muted-foreground">{t.category} · {formatDateBR(t.occurred_on)}</p>
+                      <p className="text-sm text-muted-foreground">{t.category} · {formatDateBR(t.occurred_on).slice(0, 5)}</p>
                     </div>
-                    <span className={`font-bold ${t.type === "receita" ? "text-income" : "text-expense"}`}>
+                    <span className={`whitespace-nowrap font-medium tabular-nums ${t.type === "receita" ? "text-income" : "text-expense"}`}>
                       {t.type === "receita" ? "+" : "−"} {formatBRL(t.amount)}
                     </span>
                     <Button variant="ghost" size="icon" className="size-11" aria-label={`Corrigir ${t.description}`} onClick={() => setEditing(t)}><Pencil className="size-5" /></Button>
@@ -155,10 +155,10 @@ function Stat({ icon: Icon, label, value, tone }: { icon: typeof Wallet; label: 
   return (
     <Card>
       <CardContent className="flex items-center gap-3 py-5">
-        <Icon className={`size-8 ${tone}`} aria-hidden />
+        <Icon className="size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden />
         <div>
           <p className="text-sm text-muted-foreground">{label}</p>
-          <p className={`font-display text-2xl font-bold ${tone}`}>{formatBRL(value)}</p>
+          <p className={`text-2xl font-medium tabular-nums ${tone}`}>{formatBRL(value)}</p>
         </div>
       </CardContent>
     </Card>

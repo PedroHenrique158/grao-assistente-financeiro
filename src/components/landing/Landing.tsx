@@ -11,6 +11,8 @@ import {
   signedCents,
   type DemoEntry,
 } from "@/lib/demo";
+import { Futures } from "@/components/Futures";
+import { Mark } from "@/components/Logo";
 import { WeekBars } from "@/components/WeekBars";
 import { DeskScene, SalonScene, TireScene, type SceneImages } from "./scenes";
 
@@ -66,30 +68,6 @@ const exact = (cents: number) =>
   });
 
 /** Marca: um caminho que chega ao fim do mês. */
-function Mark() {
-  return (
-    <svg viewBox="0 0 28 28" className="mark" aria-hidden>
-      <path d="M3 6 9 9 13 15 22 20" />
-      <circle cx="22" cy="20" r="3.5" />
-    </svg>
-  );
-}
-
-/** Um passado, muitos fins de mês possíveis. */
-function Futures() {
-  return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="futures" aria-hidden>
-      <path d="M0 14 8 17 15 16 22 24 30 27 37 35 44 37 50 44" />
-      {Array.from({ length: 15 }, (_, i) => (
-        <path
-          key={i}
-          d={`M50 44Q72 ${46 + i * 1.6} 100 ${10 + i * 6}`}
-          opacity={i === 9 ? 1 : 0.38}
-        />
-      ))}
-    </svg>
-  );
-}
 
 /** Conta do valor anterior até o novo, respeitando quem pede menos movimento. */
 function useCount(target: number) {

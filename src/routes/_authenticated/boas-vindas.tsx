@@ -39,7 +39,7 @@ function Welcome() {
       <p className="text-sm font-medium text-muted-foreground">Passo {step + 1} de 3</p>
       {step === 0 && (
         <section className="space-y-5">
-          <h1 className="text-3xl font-bold">Como podemos te chamar?</h1>
+          <h1 className="text-4xl">Como podemos te chamar?</h1>
           <div className="space-y-2">
             <Label htmlFor="name" className="text-base">Seu nome</Label>
             <Input id="name" className="h-12 text-base" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
@@ -49,7 +49,7 @@ function Welcome() {
       )}
       {step === 1 && (
         <section className="space-y-5">
-          <h1 className="text-3xl font-bold">Qual é o seu principal objetivo agora?</h1>
+          <h1 className="text-4xl">Qual é o seu principal objetivo agora?</h1>
           <div role="radiogroup" aria-label="Objetivo principal" className="grid gap-3">
             {GOALS.map((g) => (
               <button
@@ -57,7 +57,7 @@ function Welcome() {
                 role="radio"
                 aria-checked={goal === g}
                 onClick={() => setGoal(g)}
-                className="min-h-14 rounded-xl border-2 bg-card px-4 text-left text-base font-medium aria-checked:border-primary aria-checked:bg-secondary"
+                className="min-h-14 rounded-2xl border border-input px-5 text-left text-base aria-checked:border-primary aria-checked:bg-secondary"
               >
                 {g}
               </button>
@@ -71,7 +71,7 @@ function Welcome() {
       )}
       {step === 2 && (
         <section className="space-y-5">
-          <h1 className="text-3xl font-bold">É assim que funciona</h1>
+          <h1 className="text-4xl">É assim que funciona</h1>
           <ul className="space-y-4 text-base">
             <li className="flex gap-3"><Sun className="mt-1 size-6 shrink-0 text-primary" aria-hidden /><span><strong>Veja quanto dá pra gastar hoje.</strong> Me diga seu saldo e suas contas, e eu calculo um valor por dia.</span></li>
             <li className="flex gap-3"><MessageCircle className="mt-1 size-6 shrink-0 text-primary" aria-hidden /><span><strong>Converse.</strong> Escreva como falaria com alguém: “Gastei R$ 45 no almoço hoje”. Eu registro e escolho a categoria.</span></li>
