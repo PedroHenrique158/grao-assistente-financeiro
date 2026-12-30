@@ -25,7 +25,7 @@ Um mês de 30 dias começa com R$ 900 em mãos. O aluguel de R$ 600 vence no dia
 | Pela média do mês | R$ 50,00 | Sobram R$ 400. **Não paga** |
 | Pelo Grão | R$ 15,78 | Paga, e o dinheiro chega até o dia 20 |
 
-Quando o cliente paga, o Grão refaz a conta e o valor sobe. O exemplo tem [teste automático](src/lib/case-example.test.ts).
+Do dia 1º ao 19, antes de o cliente pagar, a conta é (900 − 600) ÷ 19 dias = R$ 15,78, arredondado para baixo. Quando o cliente paga, o Grão refaz a conta e o valor sobe. O exemplo tem [teste automático](src/lib/case-example.test.ts).
 
 ## Telas
 
@@ -48,7 +48,7 @@ flowchart TD
     F --> H["Tela Hoje"]
 ```
 
-A IA ainda pode ler um valor errado. Por isso, cada lançamento registrado pela conversa pode ser desfeito ou editado ali mesmo.
+A IA ainda pode ler um valor errado. Por isso, quando ela registra um gasto ou uma entrada nova, a conversa mostra um cartão com o valor e a categoria, e a pessoa pode desfazer ou editar.
 
 | Parte | Tecnologias |
 | --- | --- |
@@ -63,6 +63,9 @@ O Lovable versiona esse arquivo. Ele só tem o endereço e a chave **publicável
 
 ## Como rodar
 
+> [!WARNING]
+> O `.env` que vem no clone aponta para o banco do app real. Troque pelo do seu projeto **antes** de iniciar.
+
 Você vai precisar de [Bun](https://bun.sh/), de um projeto Supabase de desenvolvimento e, para usar o chat, de acesso ao gateway de IA do Lovable.
 
 ```bash
@@ -71,7 +74,7 @@ cd grao-assistente-financeiro
 bun install --frozen-lockfile
 ```
 
-1. Use `.env.example` como referência para configurar a URL e a chave **publicável** do seu próprio projeto Supabase nas variáveis do servidor (`SUPABASE_*`) e do cliente (`VITE_SUPABASE_*`). Não use a instância publicada como banco de desenvolvimento.
+1. Substitua o `.env` com `cp .env.example .env` e preencha a URL e a chave **publicável** do seu projeto Supabase, nas variáveis do servidor (`SUPABASE_*`) e do cliente (`VITE_SUPABASE_*`). Não envie essa troca ao Git.
 2. Aplique em seu projeto de desenvolvimento os arquivos `.sql` de `drizzle/migrations`, em ordem numérica (sem o último, o chat não responde), e configure o Supabase Auth.
 3. Para o chat, disponibilize `LOVABLE_API_KEY` apenas ao processo do servidor. Não use prefixo `VITE_` para essa credencial e não a envie ao Git.
 4. Rode `bun run dev` e abra o endereço exibido pelo terminal.
@@ -88,9 +91,12 @@ O repositório inclui testes do valor por dia, da leitura de valores em portugu�
 
 ## Próximos passos
 
-O documento que orientou o protótipo está em [PRD original](docs/prd-original.md).
+1. Publicar o app e repetir a conferência no link público.
+2. Testar com 5 a 10 pessoas de renda variável, por 14 dias cada, seguindo o [roteiro](docs/teste/README.md).
+3. Decidir pelo resultado. Se as pessoas voltarem, chamar mais gente. Se não, procurar o motivo nas conversas antes de criar função nova.
 
-- Testar com 5 a 10 pessoas de renda variável, seguindo o [roteiro do teste](docs/teste/README.md).
-- Mostrar o valor e a categoria para confirmação antes de salvar um lançamento interpretado pelo chat.
-- Evoluir os gráficos de acompanhamento mensal.
-- Avaliar suporte a múltiplos idiomas e moedas.
+O protótipo partiu de um [PRD](docs/prd-original.md) com outro público. Ele fica no repositório como registro.
+
+## Licença
+
+O código está aberto para leitura, como portfólio. Não há licença de reutilização.
