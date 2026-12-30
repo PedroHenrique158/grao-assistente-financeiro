@@ -1,14 +1,18 @@
-# 🌾 Grão
+# Grão
 
-O Grão é um protótipo para registrar e consultar despesas por conversa. A ideia é trocar o formulário por uma frase, como “Gastei R$ 45 no almoço”. Escrevi os requisitos do produto e usei o Lovable para prototipar o fluxo com TypeScript e Supabase.
+**Quanto dá pra gastar hoje?** O Grão responde em um número, para quem recebe valores diferentes a cada mês. A pessoa conta o que entrou e o que saiu, como numa mensagem, e o app refaz a conta até o fim do mês.
 
-## Veja a ideia em prática
+<img width="1440" height="900" alt="Página inicial do Grão com o título “Quanto dá pra gastar hoje?” e um celular mostrando R$ 62 por dia" src="public/caso/depois.webp" />
 
-Depois do login, a pessoa pode digitar uma despesa ou ditá-la em um navegador compatível. O chat interpreta a mensagem e chama uma ferramenta de registro. Em seguida, perguntas como “Quanto gastei com alimentação este mês?” usam os lançamentos guardados na conta para compor a resposta.
+## O que vale olhar
 
-<img width="1351" height="633" alt="Captura da interface do assistente financeiro Grão" src="https://github.com/user-attachments/assets/6adeea6c-3390-43a0-93ea-2b668de04821" />
+- **A IA interpreta, o código calcula.** O modelo escolhe a ação; todo valor em reais sai de funções testadas. Veja [`budget.ts`](src/lib/budget.ts) e [`chat.server.ts`](src/lib/ai/chat.server.ts).
+- **A conta respeita as datas.** O valor do dia é o maior que não deixa faltar dinheiro em nenhum dia até o fim do mês, e renda futura não conta antes de entrar. Os casos estão em [`budget.test.ts`](src/lib/budget.test.ts).
+- **O custo tem limite.** São 30 mensagens por pessoa por dia, contadas no banco. Se a contagem falha, a IA não é chamada.
+- **A pessoa controla os dados.** Dá para baixar tudo ou excluir a conta, e a página de privacidade diz quais empresas recebem as mensagens.
+- **As metas vieram antes do teste.** A [pesquisa com 5 a 10 pessoas](docs/teste/README.md) está preparada e ainda não começou.
 
-A imagem mostra a interface do protótipo. Não é um relatório de teste de ponta a ponta.
+A história completa, com antes e depois, está na página `/estudo-de-caso` do site. Defini o produto e as prioridades, prototipei com o Lovable e usei o Claude Code como par de programação.
 
 ## Como funciona
 
@@ -48,7 +52,7 @@ bun install --frozen-lockfile
 bun run test
 ```
 
-O repositório inclui testes de cálculo de saldo, progresso de metas, filtros de despesas e da rota inicial. Esses testes não substituem a validação do fluxo completo com Supabase e o gateway de IA.
+O repositório inclui testes do valor por dia, da leitura de valores em português, do chat com um modelo falso, da cópia dos dados e das telas principais. Esses testes não substituem a validação do fluxo completo com Supabase e o gateway de IA.
 
 ## Requisitos do produto (PRD)
 
