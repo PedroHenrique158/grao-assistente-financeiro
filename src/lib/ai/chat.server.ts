@@ -17,7 +17,8 @@ import {
 } from "./run-id.server";
 import { BAD_DATE, cleanDescription, isUsableDate } from "./tx-input";
 
-const MODEL = "openai/gpt-6-astra";
+// O mais barato da linha: aqui a IA só interpreta a frase, quem calcula é o código.
+const MODEL = "openai/gpt-6-luna";
 const GATEWAY = "https://ai.gateway.lovable.dev/v1";
 
 const json = (status: number, error: string) =>
