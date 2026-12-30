@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthFrame } from "@/components/AuthFrame";
+import { passwordErrorText } from "@/lib/auth-errors";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -25,7 +26,7 @@ function Reset() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const { error } = await supabase.auth.updateUser({ password: pw });
-    if (error) { toast.error("O link pode ter expirado. Peça um novo."); return; }
+    if (error) { toast.error(passwordErrorText(error) ?? "O link pode ter expirado. Peça um novo."); return; }
     toast.success("Senha alterada!");
     navigate({ to: "/hoje" });
   }

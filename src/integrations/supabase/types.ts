@@ -20,6 +20,7 @@ export type Database = {
           set_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance: number
           set_at?: string
@@ -36,15 +37,16 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          message: Json
+          message: NonNullable<Json>
           message_id: string
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          message: Json
+          message: NonNullable<Json>
           message_id: string
           role: string
           user_id: string
@@ -52,9 +54,28 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          message?: Json
+          message?: NonNullable<Json>
           message_id?: string
           role?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      chat_usage: {
+        Row: {
+          day: string
+          used: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          used: number
+          user_id: string
+        }
+        Update: {
+          day?: string
+          used?: number
           user_id?: string
         }
         Relationships: []
@@ -69,6 +90,7 @@ export type Database = {
           target_amount: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deadline?: string | null
@@ -100,6 +122,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -131,6 +154,7 @@ export type Database = {
           onboarded: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -162,6 +186,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: string
@@ -186,15 +211,26 @@ export type Database = {
           type?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "transactions_planned_fk"
+            columns: ["planned_item_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "planned_items"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      delete_my_account: { Args: never; Returns: undefined }
-      use_chat_message: { Args: never; Returns: number }
+      delete_my_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      use_chat_message: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {
       [_ in never]: never

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthFrame } from "@/components/AuthFrame";
+import { passwordErrorText } from "@/lib/auth-errors";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -52,7 +53,7 @@ function AuthPage() {
           email, password,
           options: { emailRedirectTo: window.location.origin + "/chat", data: { display_name: name } },
         });
-        if (error) toast.error(error.message.includes("Password") ? "A senha precisa ter pelo menos 6 caracteres." : "Não foi possível criar a conta.");
+        if (error) toast.error(passwordErrorText(error) ?? "Não foi possível criar a conta.");
         else setNotice("Conta criada! Enviamos um link para o seu e-mail. Clique nele para confirmar e entrar.");
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + "/reset-password" });
