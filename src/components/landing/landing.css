@@ -487,7 +487,8 @@
   stroke-width: 1px;
 }
 .landing .stage .futures {
-  width: 900px;
+  /* 60vw alcança a borda direita em telas largas. */
+  width: max(900px, 60vw);
   height: 620px;
   left: 50%;
   top: 50%;

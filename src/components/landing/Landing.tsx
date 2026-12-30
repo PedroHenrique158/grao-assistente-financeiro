@@ -16,7 +16,6 @@ import { Mark } from "@/components/Logo";
 import { WeekBars } from "@/components/WeekBars";
 import { DeskScene, SalonScene, TireScene, type SceneImages } from "./scenes";
 
-const REPO = "https://github.com/PedroHenrique158/grao-assistente-financeiro";
 
 type Situation = {
   title: string;
@@ -443,7 +442,7 @@ export function Landing() {
       <footer>
         <span>Grão, projeto de Pedro Henrique</span>
         <Link to="/privacidade">Privacidade</Link>
-        <a href={REPO}>Como o Grão foi construído</a>
+        <Link to="/estudo-de-caso">Como o Grão foi construído</Link>
       </footer>
     </div>
   );

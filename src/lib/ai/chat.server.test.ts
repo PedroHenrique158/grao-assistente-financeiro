@@ -65,6 +65,20 @@ beforeEach(() => {
 });
 
 describe("rota do chat", () => {
+  it("avisa o modelo quando falta o saldo para calcular o dia", async () => {
+    const input = { tipo: "despesa", valor: 20, categoria: "Alimentação", descricao: "Lanche", data: null };
+    const call = { tool: "registrar_transacao", input };
+    tables["budgets"] = [];
+    tables["planned_items"] = [];
+    const without = await say("u-1", call);
+    expect(without).toContain('"saldo_informado":false');
+    expect(without).not.toContain("por_dia");
+    tables["budgets"] = [{ user_id: "u1", balance: 900, set_at: new Date().toISOString() }];
+    const withBalance = await say("u-2", call);
+    expect(withBalance).toContain('"por_dia":"R$');
+    expect(withBalance).not.toContain("saldo_informado");
+  });
+
   it("guarda todas as respostas, não só a última", async () => {
     await say("u-1");
     await say("u-2");

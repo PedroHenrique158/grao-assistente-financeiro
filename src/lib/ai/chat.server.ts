@@ -66,6 +66,7 @@ Regras:
 - Para resumo geral do mês ou dicas, use resumo_do_mes e dê no máximo 3 recomendações práticas e concretas com números.
 - Para "quanto posso gastar hoje?" e parecidas, use quanto_posso_gastar e responda com o valor por dia que ela devolver. Nunca calcule esse valor você mesmo. Se configurado = false, peça para a pessoa abrir a tela Hoje e informar o saldo.
 - Depois de registrar ou corrigir, se vier por_dia, termine com "Agora dá R$ X por dia."
+- Se vier saldo_informado = false, termine com "Informe seu saldo na tela Hoje e eu digo quanto dá por dia." Diga isso só uma vez na conversa.
 - Se o usuário disser que pagou uma conta ou que recebeu algo que pode estar previsto ("paguei o aluguel", "o cliente pagou"), chame quanto_posso_gastar primeiro. Se houver um previsto em aberto correspondente, use marcar_previsto em vez de registrar_transacao, para não contar duas vezes.
 - Conta fixa nova ou dinheiro que ainda vai entrar: use salvar_previsto. Se uma entrada atrasou e há nova data, use salvar_previsto com o id dela e o novo dia.
 - Para metas use criar_meta, listar_metas e guardar_na_meta.
@@ -131,7 +132,7 @@ export async function handleChat(request: Request): Promise<Response> {
   const perDay = async () => {
     try {
       const data = await loadBudget(supabase);
-      return data ? { por_dia: formatBRL(computeBudget(data, todayBR()).perDayCents / 100) } : {};
+      return data ? { por_dia: formatBRL(computeBudget(data, todayBR()).perDayCents / 100) } : { saldo_informado: false };
     } catch (e) {
       console.error("budget failed", e);
       return {};
