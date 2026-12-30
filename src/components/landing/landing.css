@@ -51,7 +51,7 @@
   outline: 2px solid var(--corn);
   outline-offset: 3px;
 }
-.landing svg:not(.monthline, .futures, .mark) {
+.landing svg:where(:not(.week, .picture svg, .monthline, .futures, .mark)) {
   width: 18px;
   height: 18px;
   stroke-width: 1.5;
@@ -276,24 +276,6 @@
   padding: clamp(64px, 8vw, 120px) var(--gut);
   border-top: 1px solid var(--line);
 }
-.landing .cards {
-  display: grid;
-  gap: 14px;
-  margin-top: 44px;
-}
-.landing .cards li {
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  padding: 26px;
-  background: var(--up);
-}
-.landing .cards p {
-  color: var(--soft);
-  margin: 8px 0 24px;
-}
-.landing .cards b {
-  color: var(--corn);
-}
 .landing .split {
   display: grid;
   gap: 40px 6vw;
@@ -390,23 +372,6 @@
 }
 
 @media (min-width: 680px) {
-  .landing .cards li {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 24px;
-  }
-  .landing .cards h3 {
-    align-self: end;
-  }
-  .landing .cards p {
-    grid-column: 2;
-    align-self: start;
-    margin: 4px 0 0;
-  }
-  .landing .cards .pill {
-    grid-area: 1 / 3 / 3;
-  }
   .landing .chip {
     position: absolute;
     width: auto;
@@ -431,15 +396,6 @@
   }
 }
 @media (min-width: 960px) {
-  .landing .cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .landing .cards li {
-    display: block;
-  }
-  .landing .cards p {
-    margin: 8px 0 24px;
-  }
   .landing .hero {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
@@ -522,9 +478,6 @@
 .landing .monthline .strong {
   fill: var(--ink);
 }
-.landing .monthline.small {
-  margin: 0 0 24px;
-}
 .landing .futures {
   position: absolute;
   pointer-events: none;
@@ -548,13 +501,6 @@
   opacity: 0.3;
 }
 @media (min-width: 680px) and (max-width: 959px) {
-  .landing .cards li {
-    grid-template-columns: 150px minmax(0, 1fr) auto;
-  }
-  .landing .cards .monthline {
-    grid-row: 1 / 3;
-    margin: 0;
-  }
 }
 
 .landing .mark {
@@ -570,4 +516,159 @@
 }
 .landing .last .futures {
   inset: 34% 0 auto;
+}
+
+/* A semana */
+.landing .screen {
+  height: 652px;
+}
+.landing .top {
+  align-items: center;
+  padding-right: 0;
+}
+.landing .views {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+}
+.landing .views button {
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 99px;
+  color: var(--soft);
+  cursor: pointer;
+}
+.landing .views button[aria-pressed="true"] {
+  color: var(--ink);
+  background: #2b2a26;
+}
+.landing .amount {
+  margin-top: 10px;
+}
+.landing .week {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+}
+.landing .week text {
+  fill: var(--soft);
+  font-size: 13px;
+}
+.landing .week .strong {
+  fill: var(--ink);
+}
+.landing .week .full {
+  fill: var(--corn);
+}
+.landing .week :is(.open, .today) {
+  fill: none;
+  stroke: var(--corn);
+  stroke-width: 1.5px;
+}
+.landing .week .open {
+  stroke-dasharray: 3 4;
+}
+.landing .week .today {
+  fill: rgb(255 211 92 / 0.22);
+}
+.landing .week .was {
+  stroke: #8d8a80;
+  stroke-width: 1px;
+}
+
+/* As cenas: vertical no celular, quadrada no tablet, larga no computador */
+.landing .scene {
+  display: grid;
+  gap: 28px;
+  margin-top: clamp(56px, 7vw, 96px);
+}
+.landing .scene h3 {
+  font-size: clamp(30px, 3.2vw, 44px);
+  letter-spacing: -0.03em;
+}
+.landing .scene .words p {
+  color: var(--soft);
+  max-width: 30em;
+  margin: 14px 0 24px;
+  text-wrap: pretty;
+}
+.landing .art {
+  position: relative;
+  padding-bottom: 168px;
+}
+.landing .picture {
+  aspect-ratio: 4 / 5;
+  border-radius: 28px;
+  overflow: hidden;
+}
+.landing .picture :is(svg, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.landing .slip {
+  position: absolute;
+  inset: auto 14px 0;
+  padding: 18px 20px;
+  border: 1px solid #45433d;
+  border-radius: 24px;
+  background: var(--bg);
+}
+.landing .slip .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.landing .slip .row > svg {
+  color: var(--corn);
+}
+.landing .slip .row span {
+  flex: 1;
+  line-height: 1.3;
+}
+.landing .slip small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+}
+.landing .slip .week {
+  width: 168px;
+  margin: 12px auto 10px;
+}
+.landing .slip .sum {
+  color: var(--soft);
+  font-size: 15px;
+  text-align: center;
+}
+.landing .slip .sum b {
+  color: var(--corn);
+}
+@media (min-width: 680px) {
+  .landing .scene {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 5vw;
+    align-items: center;
+  }
+  .landing .scene:nth-of-type(even) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .landing .scene:nth-of-type(even) .words {
+    order: 1;
+  }
+  .landing .picture {
+    aspect-ratio: 1;
+  }
+}
+@media (min-width: 960px) {
+  .landing .art {
+    padding-bottom: 56px;
+  }
+  .landing .picture {
+    aspect-ratio: 6 / 5;
+  }
+  .landing .slip {
+    inset: auto 32px 0 auto;
+    width: 290px;
+  }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoBudget, demoHistory, demoPace, parseCentsBR, parseEntry } from "./demo";
+import { demoBudget, demoHistory, demoPace, demoWeek, parseCentsBR, parseEntry } from "./demo";
 
 describe("parseCentsBR", () => {
   it.each([
@@ -67,5 +67,13 @@ describe("linha do mês", () => {
   });
   it("sem saldo, acaba hoje", () => {
     expect(demoPace(-5_000, 6_200).runsOutOn).toBe(12);
+  });
+});
+
+describe("semana", () => {
+  it("vai de segunda a domingo, com gasto só nos dias encerrados", () => {
+    const week = demoWeek();
+    expect(week.map((d) => d.day)).toEqual([9, 10, 11, 12, 13, 14, 15]);
+    expect(week.map((d) => d.spentCents)).toEqual([4_100, 8_400, 6_000, null, null, null, null]);
   });
 });

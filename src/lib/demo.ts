@@ -99,3 +99,14 @@ export function demoPace(leftCents: number, paceCents: number) {
   const runsOutOn = endCents < 0 ? today + Math.floor(Math.max(0, leftCents) / paceCents) : null;
   return { runsOutOn, spareCents: Math.max(0, endCents) };
 }
+
+/** Semana de hoje no mês de exemplo, em que o dia 12 cai numa quinta. Dias futuros não têm gasto. */
+export function demoWeek(): { label: string; day: number; spentCents: number | null }[] {
+  const { today, spentCents } = DEMO_MONTH;
+  const monday = today - 3;
+  return ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((label, i) => ({
+    label,
+    day: monday + i,
+    spentCents: spentCents[monday + i - 1] ?? null,
+  }));
+}
