@@ -66,7 +66,13 @@ beforeEach(() => {
 
 describe("rota do chat", () => {
   it("avisa o modelo quando falta o saldo para calcular o dia", async () => {
-    const input = { tipo: "despesa", valor: 20, categoria: "Alimentação", descricao: "Lanche", data: null };
+    const input = {
+      tipo: "despesa",
+      valor: 20,
+      categoria: "Alimentação",
+      descricao: "Lanche",
+      data: null,
+    };
     const call = { tool: "registrar_transacao", input };
     tables["budgets"] = [];
     tables["planned_items"] = [];
@@ -97,6 +103,40 @@ describe("rota do chat", () => {
     const input = { tipo: "despesa", valor: -10, categoria: "Outros", descricao: "x", data: null };
     expect(await say("u-1", { tool: "registrar_transacao", input })).toContain('"ok":false');
     expect(tables["transactions"]).toHaveLength(0);
+  });
+
+  it("recusa data que não entende, em vez de salvar como hoje", async () => {
+    const input = { tipo: "despesa", valor: 30, categoria: "Alimentação", descricao: "Lanche" };
+    const register = (data: string | null) => ({
+      tool: "registrar_transacao",
+      input: { ...input, data },
+    });
+    for (const [n, data] of ["29/12/2026", "2062-12-30"].entries())
+      expect(await say(`u-${n}`, register(data))).toContain("Nada foi salvo");
+    expect(tables["transactions"]).toHaveLength(0);
+    expect(await say("u-9", register(null))).toContain('"ok":true');
+    expect(tables["transactions"]).toMatchObject([{ occurred_on: todayBR() }]);
+  });
+
+  it("não corrige o lançamento para uma data inválida", async () => {
+    const row = {
+      id: "t1",
+      user_id: "u1",
+      type: "despesa",
+      amount: 30,
+      category: "Lazer",
+      description: "x",
+    };
+    tables["transactions"] = [
+      { ...row, occurred_on: "2026-12-01", created_at: "2026-12-01T12:00:00Z" },
+    ];
+    const input = { tipo: null, valor: 50, categoria: null, descricao: null, data: "ontem" };
+    for (const call of [
+      { tool: "corrigir_ultimo_lancamento", input },
+      { tool: "corrigir_transacao", input: { ...input, id: "t1" } },
+    ])
+      expect(await say(`u-${call.tool}`, call)).toContain("Nada foi salvo");
+    expect(tables["transactions"]).toMatchObject([{ amount: 30, occurred_on: "2026-12-01" }]);
   });
 
   it("sem saldo informado, avisa em vez de inventar um valor", async () => {

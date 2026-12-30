@@ -14,6 +14,7 @@ import {
   getLovableAiGatewayRunId,
   withLovableAiGatewayRunIdHeader,
 } from "./run-id.server";
+import { BAD_DATE, cleanDescription, isUsableDate } from "./tx-input";
 
 const MODEL = "openai/gpt-6-astra";
 const GATEWAY = "https://ai.gateway.lovable.dev/v1";
@@ -151,14 +152,16 @@ export async function handleChat(request: Request): Promise<Response> {
       execute: async (i) => {
         const valor = roundCents(i.valor);
         if (!(valor > 0)) return { ok: false, erro: BAD_AMOUNT };
-        const occurred = i.data && /^\d{4}-\d{2}-\d{2}$/.test(i.data) ? i.data : todayBR();
+        if (i.data && !isUsableDate(i.data)) return { ok: false, erro: BAD_DATE };
+        const occurred = i.data || todayBR();
+        const descricao = cleanDescription(i.descricao, i.categoria);
         const { data, error } = await supabase
           .from("transactions")
-          .insert({ user_id: userId, type: i.tipo, amount: valor, category: i.categoria, description: i.descricao, occurred_on: occurred })
+          .insert({ user_id: userId, type: i.tipo, amount: valor, category: i.categoria, description: descricao, occurred_on: occurred })
           .select("id")
           .single();
         if (error) return { ok: false, erro: error.message };
-        return { ok: true, id: data.id, ...i, valor, data: occurred, ...(await perDay()) };
+        return { ok: true, id: data.id, ...i, descricao, valor, data: occurred, ...(await perDay()) };
       },
     }),
     listar_transacoes: tool({
@@ -185,11 +188,12 @@ export async function handleChat(request: Request): Promise<Response> {
         data: z.string().nullable(),
       }),
       execute: async (i) => {
+        if (i.data && !isUsableDate(i.data)) return { ok: false, erro: BAD_DATE };
         const patch: Database["public"]["Tables"]["transactions"]["Update"] = {};
         if (i.tipo) patch.type = i.tipo;
         if (i.valor !== null) patch.amount = i.valor;
         if (i.categoria) patch.category = i.categoria;
-        if (i.descricao) patch.description = i.descricao;
+        if (i.descricao?.trim()) patch.description = cleanDescription(i.descricao, "");
         if (i.data) patch.occurred_on = i.data;
         return updateTransaction(supabase, i.id, patch);
       },
@@ -204,6 +208,7 @@ export async function handleChat(request: Request): Promise<Response> {
         data: z.string().nullable(),
       }),
       execute: async (i) => {
+        if (i.data && !isUsableDate(i.data)) return { ok: false, erro: BAD_DATE };
         const { data: last, error: e1 } = await supabase
           .from("transactions")
           .select("id, type, amount, category, description, occurred_on")
@@ -215,7 +220,7 @@ export async function handleChat(request: Request): Promise<Response> {
         if (i.tipo) patch.type = i.tipo;
         if (i.valor !== null) patch.amount = i.valor;
         if (i.categoria) patch.category = i.categoria;
-        if (i.descricao) patch.description = i.descricao;
+        if (i.descricao?.trim()) patch.description = cleanDescription(i.descricao, "");
         if (i.data) patch.occurred_on = i.data;
         const result = await updateTransaction(supabase, last.id, patch);
         if (!result.ok) return result;
