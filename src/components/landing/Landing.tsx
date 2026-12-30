@@ -1,7 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUp, ChevronDown, Undo2 } from "lucide-react";
-import { DEMO_MONTH, demoBudget, parseEntry, signedCents, type DemoEntry } from "@/lib/demo";
+import {
+  DEMO_MONTH,
+  demoBudget,
+  demoHistory,
+  demoPace,
+  parseEntry,
+  signedCents,
+  type DemoEntry,
+} from "@/lib/demo";
 
 const REPO = "https://github.com/PedroHenrique158/grao-assistente-financeiro";
 
@@ -23,42 +31,28 @@ const exact = (cents: number) =>
     maximumFractionDigits: 2,
   });
 
-/** A área do grão acompanha o valor do dia: a referência são os R$ 62 iniciais. */
-const grainScale = (cents: number) =>
-  Math.min(1.2, Math.max(0.15, 0.74 * Math.sqrt(cents / 6_200)));
-
-const SHAPE =
-  "M52 6C80 5 96 27 94 53 92 79 71 95 46 93 23 91 6 75 8 56 9 43 23 44 28 34 33 23 34 7 52 6Z";
-
-function Grain({ scale, look, turn = 0 }: { scale: number; look: string; turn?: number }) {
+/** Marca: um caminho que chega ao fim do mês. */
+function Mark() {
   return (
-    <svg
-      viewBox="0 0 100 100"
-      className={`grain ${look}`}
-      style={{ "--s": scale, "--r": `${turn}deg` } as CSSProperties}
-      aria-hidden
-    >
-      <path d={SHAPE} />
-      <path className="eye" d="M22 51C31 49 37 42 39 33" />
+    <svg viewBox="0 0 28 28" className="mark" aria-hidden>
+      <path d="M3 6 9 9 13 15 22 20" />
+      <circle cx="22" cy="20" r="3.5" />
     </svg>
   );
 }
 
-/** Curvas de nível em forma de grão: o traço que assina a página. */
-function Contours() {
+/** Um passado, muitos fins de mês possíveis. */
+function Futures() {
   return (
-    <svg viewBox="0 0 100 100" className="contours" aria-hidden>
-      {Array.from({ length: 13 }, (_, i) => {
-        const s = 1 - i * 0.07;
-        return (
-          <path
-            key={i}
-            d={SHAPE}
-            transform={`translate(${50 - 50 * s} ${50 - 50 * s}) scale(${s})`}
-            opacity={0.12 + i * 0.045}
-          />
-        );
-      })}
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="futures" aria-hidden>
+      <path d="M0 14 8 17 15 16 22 24 30 27 37 35 44 37 50 44" />
+      {Array.from({ length: 15 }, (_, i) => (
+        <path
+          key={i}
+          d={`M50 44Q72 ${46 + i * 1.6} 100 ${10 + i * 6}`}
+          opacity={i === 9 ? 1 : 0.38}
+        />
+      ))}
     </svg>
   );
 }
@@ -88,7 +82,58 @@ function useCount(target: number) {
   return shown;
 }
 
-const START = demoBudget([]).perDayCents;
+const HISTORY = demoHistory();
+const NOW = HISTORY.length - 1;
+const { leftCents: LEFT, perDayCents: START } = demoBudget([]);
+
+/** Saldo livre do mês: contínuo até hoje, tracejado até o último dia. */
+function MonthLine({ left, small = false }: { left: number; small?: boolean }) {
+  const w = small ? 260 : 296;
+  const h = small ? 96 : 232;
+  const top = small ? 8 : 30;
+  const floor = small ? h - 8 : h - 30;
+  const peak = Math.max(HISTORY[0]!, left);
+  const x = (day: number) => 6 + (day / DEMO_MONTH.lastDay) * (w - 12);
+  const y = (cents: number) => floor - (Math.max(0, cents) / peak) * (floor - top);
+  const end = `${x(DEMO_MONTH.lastDay)} ${y(0)}`;
+  const moved = Math.abs(left - LEFT) > 50;
+  const out = small ? null : demoPace(left, START).runsOutOn;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className={`monthline${small ? " small" : ""}`} aria-hidden>
+      <path className="axis" d={`M${x(0)} ${floor}H${x(DEMO_MONTH.lastDay)}`} />
+      {moved && <path className="before" d={`M${x(NOW)} ${y(LEFT)} ${end}`} />}
+      <path className="spent" d={`M${HISTORY.map((c, d) => `${x(d)} ${y(c)}`).join(" ")}`} />
+      {moved && <path className="jump" d={`M${x(NOW)} ${y(LEFT)}V${y(left)}`} />}
+      {left > 0 && <path className="ahead" d={`M${x(NOW)} ${y(left)} ${end}`} />}
+      <circle className="now" cx={x(NOW)} cy={y(left)} r={small ? 4.5 : 5.5} />
+      {!small && (
+        <>
+          <text x={x(0)} y={y(HISTORY[0]!) - 10}>
+            R$ {exact(HISTORY[0]!)} livres
+          </text>
+          <text x={x(0)} y={h - 8}>
+            1
+          </text>
+          <text x={x(NOW)} y={h - 8} textAnchor="middle" className="strong">
+            hoje
+          </text>
+          <text x={x(DEMO_MONTH.lastDay)} y={h - 8} textAnchor="end">
+            30
+          </text>
+          {out !== null && out > DEMO_MONTH.today + 2 && out < DEMO_MONTH.lastDay && (
+            <>
+              <path className="tick" d={`M${x(out)} ${floor - 6}v12`} />
+              <text x={x(out)} y={h - 8} textAnchor="middle" className="strong">
+                {out}
+              </text>
+            </>
+          )}
+        </>
+      )}
+    </svg>
+  );
+}
+
 const HELLO = "Me conta um gasto ou uma entrada. Eu refaço a conta do seu mês na hora.";
 
 const FAQ = [
@@ -110,29 +155,13 @@ const FAQ = [
   },
 ];
 
-function Month({ perDay }: { perDay: number }) {
-  const { today, lastDay, spentCents } = DEMO_MONTH;
-  return (
-    <ol className="month" aria-hidden>
-      {Array.from({ length: lastDay }, (_, i) => {
-        const day = i + 1;
-        const turn = ((day * 47) % 70) - 35;
-        const look = day < today ? "past" : day === today ? "today" : "next";
-        return (
-          <li key={day} style={{ "--i": Math.max(0, day - today) } as CSSProperties}>
-            {day >= today && perDay !== START && (
-              <Grain look="ghost" scale={grainScale(START)} turn={turn} />
-            )}
-            <Grain
-              look={look}
-              scale={grainScale(day < today ? spentCents[i]! : perDay)}
-              turn={turn}
-            />
-          </li>
-        );
-      })}
-    </ol>
-  );
+/** A segunda resposta: o que acontece se a pessoa não mudar o ritmo. */
+function paceNote(leftCents: number) {
+  const { runsOutOn, spareCents } = demoPace(leftCents, START);
+  if (runsOutOn !== null) return `No ritmo de R$ ${reais(START)}, acaba no dia ${runsOutOn}.`;
+  if (spareCents > 0)
+    return `No ritmo de R$ ${reais(START)}, sobram R$ ${exact(spareCents)} no dia ${DEMO_MONTH.lastDay}.`;
+  return "";
 }
 
 export function Landing() {
@@ -144,7 +173,8 @@ export function Landing() {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const budget = demoBudget(entries);
-  const shown = useCount(budget.perDayCents);
+  const left = useCount(budget.leftCents);
+  const shown = Math.max(0, Math.floor(left / budget.daysLeft));
   const short = budget.leftCents < 0;
   const last = entries.at(-1);
 
@@ -162,7 +192,7 @@ export function Landing() {
     setReply(
       b.leftCents < 0
         ? `Anotei. Desse jeito faltam R$ ${exact(b.leftCents)} até o dia ${DEMO_MONTH.lastDay}.`
-        : `Anotei. Agora dá R$ ${reais(b.perDayCents)} por dia.`,
+        : `Anotei. Agora dá R$ ${reais(b.perDayCents)} por dia. ${paceNote(b.leftCents)}`,
     );
   }
   function submit(e: FormEvent) {
@@ -189,7 +219,7 @@ export function Landing() {
     <div className="landing">
       <header>
         <a className="brand" href="#topo">
-          <Grain look="next" scale={1} />
+          <Mark />
           Grão
         </a>
         <Link to="/auth" className="pill line">
@@ -210,7 +240,7 @@ export function Landing() {
         </section>
 
         <div className="stage">
-          <Contours />
+          <Futures />
           <section className="phone" id="demo" aria-label="Demonstração do Grão">
             <div className="screen">
               <p className="top">
@@ -226,8 +256,7 @@ export function Landing() {
                   ? `faltam R$ ${exact(budget.leftCents)} pra fechar o mês`
                   : `por dia, até o dia ${DEMO_MONTH.lastDay}`}
               </p>
-              <Month perDay={budget.perDayCents} />
-              <p className="key">Cada grão é um dia. Maior, dá pra gastar mais.</p>
+              <MonthLine left={left} />
 
               <div className="reply">
                 {last && (
@@ -279,16 +308,13 @@ export function Landing() {
         </p>
         <ul className="cards">
           {SITUATIONS.map((s) => {
-            const after = demoBudget([parseEntry(s.say)!]).perDayCents;
+            const after = demoBudget([parseEntry(s.say)!]);
             return (
               <li key={s.say}>
-                <div className="pair" aria-hidden>
-                  <Grain look="ghost" scale={grainScale(START)} />
-                  <Grain look="next" scale={grainScale(after)} />
-                </div>
+                <MonthLine small left={after.leftCents} />
                 <h3>{s.title}</h3>
                 <p>
-                  De R$ {reais(START)} pra <b>R$ {reais(after)}</b> por dia
+                  De R$ {reais(START)} pra <b>R$ {reais(after.perDayCents)}</b> por dia
                 </p>
                 <button type="button" className="pill line" onClick={() => tryIt(s.say)}>
                   Ver no celular
@@ -341,7 +367,7 @@ export function Landing() {
       </section>
 
       <section className="band last">
-        <Contours />
+        <Futures />
         <h2>Agora com o seu mês</h2>
         <Link to="/auth" className="pill">
           Começar grátis

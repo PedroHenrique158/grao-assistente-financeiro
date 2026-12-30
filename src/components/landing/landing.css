@@ -51,7 +51,7 @@
   outline: 2px solid var(--corn);
   outline-offset: 3px;
 }
-.landing svg:not(.grain, .contours) {
+.landing svg:not(.monthline, .futures, .mark) {
   width: 18px;
   height: 18px;
   stroke-width: 1.5;
@@ -87,58 +87,6 @@
   border-color: var(--corn);
 }
 
-.landing .grain {
-  width: 100%;
-  aspect-ratio: 1;
-  overflow: visible;
-  transform: scale(var(--s)) rotate(var(--r));
-}
-.landing .grain path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.25px;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.landing .grain.next {
-  color: var(--corn);
-}
-.landing .grain.past {
-  color: #66635b;
-}
-.landing .grain.past .eye {
-  display: none;
-}
-.landing .grain.today {
-  color: var(--corn);
-}
-.landing .grain.today path:first-child {
-  fill: var(--corn);
-}
-.landing .grain.today .eye {
-  stroke: var(--bg);
-}
-.landing .grain.ghost {
-  color: #8d8a80;
-}
-.landing .grain.ghost path {
-  stroke-dasharray: 2 3;
-}
-.landing .grain.ghost .eye {
-  display: none;
-}
-.landing .contours {
-  position: absolute;
-  overflow: visible;
-  pointer-events: none;
-}
-.landing .contours path {
-  fill: none;
-  stroke: var(--corn);
-  stroke-width: 1px;
-  vector-effect: non-scaling-stroke;
-}
-
 .landing header {
   display: flex;
   justify-content: space-between;
@@ -152,9 +100,6 @@
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.03em;
-}
-.landing .brand .grain {
-  width: 25px;
 }
 
 .landing .hero {
@@ -179,14 +124,6 @@
   position: relative;
   display: grid;
   justify-items: center;
-}
-.landing .stage .contours {
-  width: 860px;
-  max-width: none;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  opacity: 0.55;
 }
 
 .landing .phone {
@@ -239,28 +176,6 @@
   text-align: center;
   color: var(--soft);
   font-size: 16px;
-}
-.landing .month {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
-  margin-top: 12px;
-}
-.landing .month li,
-.landing .pair {
-  display: grid;
-}
-.landing :is(.month li, .pair) .grain {
-  grid-area: 1 / 1;
-}
-.landing .month .grain:not(.ghost) {
-  transition: transform 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) calc(var(--i) * 22ms);
-}
-.landing .key {
-  color: var(--soft);
-  font-size: 13px;
-  text-align: center;
-  margin-top: 8px;
 }
 .landing .reply {
   flex: 1;
@@ -379,10 +294,6 @@
 .landing .cards b {
   color: var(--corn);
 }
-.landing .pair {
-  width: 132px;
-  margin: 0 0 22px -12px;
-}
 .landing .split {
   display: grid;
   gap: 40px 6vw;
@@ -457,17 +368,6 @@
   text-align: center;
   overflow: clip;
 }
-.landing .last .contours {
-  width: 720px;
-  max-width: none;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  opacity: 0.45;
-}
-.landing .last > :not(.contours) {
-  position: relative;
-}
 .landing .last h2 {
   background: radial-gradient(closest-side, var(--bg) 60%, transparent);
   padding: 24px 40px;
@@ -495,11 +395,6 @@
     grid-template-columns: 110px minmax(0, 1fr) auto;
     align-items: center;
     column-gap: 24px;
-  }
-  .landing .cards .pair {
-    grid-row: 1 / 3;
-    width: 100%;
-    margin: 0;
   }
   .landing .cards h3 {
     align-self: end;
@@ -542,10 +437,6 @@
   .landing .cards li {
     display: block;
   }
-  .landing .cards .pair {
-    width: 150px;
-    margin: 0 0 22px -14px;
-  }
   .landing .cards p {
     margin: 8px 0 24px;
   }
@@ -576,10 +467,107 @@
   }
 }
 
-/* No calendário o tracejado vira serrilha; ali o contorno anterior é contínuo e apagado. */
-.landing .month .ghost {
-  color: #5b574c;
+/* A linha do mês */
+.landing :is(.monthline, .futures, .mark) path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
-.landing .month .ghost path {
-  stroke-dasharray: none;
+.landing .mark {
+  width: 28px;
+  height: 28px;
+}
+.landing .mark circle {
+  fill: var(--corn);
+}
+.landing .monthline {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+}
+.landing .monthline .axis {
+  stroke: #45433d;
+  stroke-width: 1px;
+}
+.landing .monthline .spent {
+  stroke: var(--ink);
+}
+.landing .monthline .before {
+  stroke: #6f6b60;
+  stroke-width: 1px;
+}
+.landing .monthline .jump {
+  stroke: var(--corn);
+}
+.landing .monthline .ahead {
+  stroke: var(--corn);
+  stroke-dasharray: 1 6;
+  stroke-width: 2px;
+}
+.landing .monthline .tick {
+  stroke: var(--ink);
+}
+.landing .monthline .now {
+  fill: var(--corn);
+  stroke: var(--bg);
+  stroke-width: 3px;
+}
+.landing .monthline text {
+  fill: var(--soft);
+  font-size: 13px;
+}
+.landing .monthline .strong {
+  fill: var(--ink);
+}
+.landing .monthline.small {
+  margin: 0 0 24px;
+}
+.landing .futures {
+  position: absolute;
+  pointer-events: none;
+  color: var(--corn);
+}
+.landing .futures path {
+  stroke-width: 1px;
+}
+.landing .stage .futures {
+  width: 900px;
+  height: 620px;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  opacity: 0.4;
+}
+.landing .last .futures {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.3;
+}
+@media (min-width: 680px) and (max-width: 959px) {
+  .landing .cards li {
+    grid-template-columns: 150px minmax(0, 1fr) auto;
+  }
+  .landing .cards .monthline {
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+}
+
+.landing .mark {
+  flex: none;
+}
+.landing .stage .futures {
+  mask-image: linear-gradient(90deg, transparent, #000 25%);
+}
+
+/* O leque nasce abaixo do texto final, sem cruzar o título. */
+.landing .last > :not(.futures) {
+  position: relative;
+}
+.landing .last .futures {
+  inset: 34% 0 auto;
 }

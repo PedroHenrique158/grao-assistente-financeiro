@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoBudget, parseCentsBR, parseEntry } from "./demo";
+import { demoBudget, demoHistory, demoPace, parseCentsBR, parseEntry } from "./demo";
 
 describe("parseCentsBR", () => {
   it.each([
@@ -46,5 +46,26 @@ describe("demoBudget", () => {
     const b = demoBudget([{ kind: "gasto", cents: 200_000 }]);
     expect(b.perDayCents).toBe(0);
     expect(b.leftCents).toBe(-82_200);
+  });
+});
+
+describe("linha do mês", () => {
+  it("o histórico termina no saldo de hoje", () => {
+    const h = demoHistory();
+    expect(h).toHaveLength(12);
+    expect(h[0]).toBe(186_000);
+    expect(h.at(-1)).toBe(demoBudget([]).leftCents);
+  });
+  it("sem imprevisto, o ritmo de R$ 62 fecha o mês no zero", () => {
+    expect(demoPace(117_800, 6_200)).toEqual({ runsOutOn: null, spareCents: 0 });
+  });
+  it("depois do pneu, o mesmo ritmo acaba no dia 27", () => {
+    expect(demoPace(98_800, 6_200)).toEqual({ runsOutOn: 27, spareCents: 0 });
+  });
+  it("com o freela, sobra o valor dele no fim", () => {
+    expect(demoPace(174_800, 6_200)).toEqual({ runsOutOn: null, spareCents: 57_000 });
+  });
+  it("sem saldo, acaba hoje", () => {
+    expect(demoPace(-5_000, 6_200).runsOutOn).toBe(12);
   });
 });

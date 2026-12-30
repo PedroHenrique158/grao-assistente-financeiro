@@ -80,3 +80,22 @@ export function demoBudget(entries: readonly Pick<DemoEntry, "kind" | "cents">[]
   // Arredonda para baixo: nunca prometer mais do que existe.
   return { daysLeft, leftCents, perDayCents: Math.max(0, Math.floor(leftCents / daysLeft)) };
 }
+
+/** Saldo livre ao fim de cada dia já encerrado; a posição 0 é o começo do mês. */
+export function demoHistory(): number[] {
+  const { incomeCents, billsCents, spentCents } = DEMO_MONTH;
+  const path = [incomeCents - billsCents];
+  for (const spent of spentCents) path.push(path.at(-1)! - spent);
+  return path;
+}
+
+/**
+ * O que acontece se a pessoa mantiver o ritmo antigo de gasto:
+ * o dia em que o dinheiro acaba ou, se ele durar o mês todo, quanto sobra no fim.
+ */
+export function demoPace(leftCents: number, paceCents: number) {
+  const { today, lastDay } = DEMO_MONTH;
+  const endCents = leftCents - paceCents * (lastDay - today + 1);
+  const runsOutOn = endCents < 0 ? today + Math.floor(Math.max(0, leftCents) / paceCents) : null;
+  return { runsOutOn, spareCents: Math.max(0, endCents) };
+}
