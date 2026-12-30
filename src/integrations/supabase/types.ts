@@ -193,7 +193,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      delete_my_account: { Args: never; Returns: undefined }
+      use_chat_message: { Args: never; Returns: number }
     }
     Enums: {
       [_ in never]: never

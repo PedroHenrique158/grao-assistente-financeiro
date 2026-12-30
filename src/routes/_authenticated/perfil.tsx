@@ -2,8 +2,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { LogOut, ShieldCheck, Trash2 } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { AccountData } from "@/components/AccountData";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -53,7 +54,9 @@ function Profile() {
   }
   async function signOut() {
     await supabase.auth.signOut();
-    navigate({ to: "/auth" });
+    await navigate({ to: "/auth" });
+    // Quem entrar depois neste aparelho não pode ver dados da pessoa anterior.
+    qc.clear();
   }
 
   return (
@@ -82,14 +85,8 @@ function Profile() {
           </CardContent>
         </Card>
       )}
-      <Card>
-        <CardHeader><CardTitle className="text-lg">Privacidade</CardTitle></CardHeader>
-        <CardContent className="space-y-3 text-base">
-          <p>Seus dados ficam protegidos e só você tem acesso a eles. Usamos suas informações apenas para mostrar seus resumos e dicas, conforme a LGPD.</p>
-          <Button variant="outline" size="lg" className="px-4" onClick={clearChat}><Trash2 className="size-5" aria-hidden /> Apagar histórico da conversa</Button>
-        </CardContent>
-      </Card>
       <Button variant="outline" size="lg" className="w-full" onClick={signOut}><LogOut className="size-5" aria-hidden /> Sair da conta</Button>
+      <AccountData email={user.email} onClearChat={clearChat} />
     </div>
   );
 }

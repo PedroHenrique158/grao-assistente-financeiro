@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -95,6 +95,12 @@ function AuthPage() {
           {busy ? "Aguarde…" : mode === "entrar" ? "Entrar" : mode === "criar" ? "Criar conta" : "Enviar link"}
         </Button>
       </form>
+      {mode === "criar" && (
+        <p className="text-sm text-muted-foreground">
+          Suas mensagens passam por um serviço de IA externo.{" "}
+          <Link to="/privacidade" className="underline underline-offset-4">Veja como cuido dos seus dados</Link>.
+        </p>
+      )}
       {notice && <p role="status" className="rounded-2xl border border-primary p-4 text-base">{notice}</p>}
       <div className="flex flex-col gap-2 text-base">
         {mode === "entrar" && (<>

@@ -1,8 +1,9 @@
-import { simulateReadableStream } from "ai";
+import { APICallError, simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "@/test/fake-db";
 import { todayBR } from "@/lib/finance";
+import { chatErrorText } from "@/lib/chat-limits";
 import { handleChat } from "./chat.server";
 
 const state = vi.hoisted(() => ({ db: null as unknown, model: null as unknown }));
@@ -39,18 +40,20 @@ function model(call?: Call) {
 }
 
 let tables: Record<string, Record<string, unknown>[]>;
-async function say(id: string, call?: Call) {
-  state.model = model(call);
-  const res = await handleChat(
+function post(id: string, parts: object[] = [{ type: "text", text: "oi" }]) {
+  return handleChat(
     new Request("http://x/api/chat", {
       method: "POST",
       headers: { authorization: "Bearer t", "X-Lovable-AIG-Run-ID": "r" },
       body: JSON.stringify({
-        messages: [{ id, role: "user", parts: [{ type: "text", text: "oi" }] }],
+        messages: [{ id, role: "user", parts }],
       }),
     }),
   );
-  return res.text();
+}
+async function say(id: string, call?: Call) {
+  state.model = model(call);
+  return (await post(id)).text();
 }
 
 beforeEach(() => {
@@ -106,5 +109,57 @@ describe("rota do chat", () => {
     expect(await say("u-1", pay)).toContain('"por_dia":"R$');
     expect(await say("u-2", pay)).toContain('"ok":false');
     expect(tables["transactions"]).toMatchObject([{ amount: 95.5, planned_item_id: "p1" }]);
+  });
+
+  it("responde a 30ª mensagem do dia e recusa a 31ª sem chamar a IA nem guardar nada", async () => {
+    tables["chat_usage"] = [{ used: 29 }];
+    expect(await say("u-30")).toContain("oi");
+    const m = model();
+    state.model = m;
+    const res = await post("u-31");
+    expect(res.status).toBe(429);
+    expect(chatErrorText(await res.text())).toContain("30 mensagens de hoje");
+    expect(m.doStreamCalls).toHaveLength(0);
+    expect(tables["chat_messages"]!.map((r) => r["message_id"])).not.toContain("u-31");
+  });
+
+  it("apagar o histórico não devolve mensagens", async () => {
+    tables["chat_usage"] = [{ used: 30 }];
+    tables["chat_messages"] = [];
+    expect((await post("u-1")).status).toBe(429);
+  });
+
+  it("sem conseguir contar, não chama a IA", async () => {
+    const m = model();
+    state.model = m;
+    Object.assign(state.db as object, {
+      rpc: async () => ({ data: null, error: { message: "x" } }),
+    });
+    expect((await post("u-1")).status).toBe(503);
+    expect(m.doStreamCalls).toHaveLength(0);
+  });
+
+  it("recusa mensagem gigante e anexo sem gastar a cota", async () => {
+    expect((await post("a", [{ type: "text", text: "x".repeat(2001) }])).status).toBe(413);
+    expect(
+      (await post("b", [{ type: "file", mediaType: "image/png", url: "data:," }])).status,
+    ).toBe(400);
+    expect(tables["chat_usage"]).toBeUndefined();
+  });
+
+  it("falha da IA chega como texto que a tela entende", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.model = new MockLanguageModelV4({
+      doStream: async () => {
+        throw new APICallError({
+          message: "x",
+          url: "x",
+          requestBodyValues: {},
+          statusCode: 402,
+          isRetryable: false,
+        });
+      },
+    });
+    expect(await (await post("u-1")).text()).toContain("sem créditos");
   });
 });

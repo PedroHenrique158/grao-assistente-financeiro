@@ -442,6 +442,7 @@ export function Landing() {
 
       <footer>
         <span>Grão, projeto de Pedro Henrique</span>
+        <Link to="/privacidade">Privacidade</Link>
         <a href={REPO}>Como o Grão foi construído</a>
       </footer>
     </div>

@@ -65,5 +65,11 @@ export function fakeDb(tables: Record<string, Row[]>) {
     };
     return q;
   };
-  return { from, auth: { getUser: async () => ({ data: { user: { id: "u1" } }, error: null }) } };
+  /** Só o contador diário do chat; as outras funções do banco são testadas no Postgres. */
+  const rpc = async (_name: string) => {
+    const usage = ((tables["chat_usage"] ??= [])[0] ??= { used: 0 });
+    usage["used"] = Number(usage["used"]) + 1;
+    return { data: usage["used"], error: null };
+  };
+  return { from, rpc, auth: { getUser: async () => ({ data: { user: { id: "u1" } }, error: null }) } };
 }

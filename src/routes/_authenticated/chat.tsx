@@ -16,6 +16,7 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { AgentAvatar } from "@/components/Logo";
 import { VoiceButton } from "@/components/VoiceButton";
+import { chatErrorText, MAX_MESSAGE_CHARS } from "@/lib/chat-limits";
 import { fetchTransactionsByIds } from "@/lib/data";
 import { CATEGORIES, formatBRL, formatDateBR, inputBRL, parseBRL, type Category, type Transaction } from "@/lib/finance";
 import { deleteTransaction, updateTransaction } from "@/lib/mutations";
@@ -182,7 +183,7 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
       }),
     [],
   );
-  const { messages, sendMessage, status, stop } = useChat({
+  const { messages, sendMessage, status, stop, error } = useChat({
     id: "principal",
     messages: initial,
     transport,
@@ -190,12 +191,6 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
     onFinish: () => {
       qc.invalidateQueries({ queryKey: ["transactions"] });
       qc.invalidateQueries({ queryKey: ["goals"] });
-    },
-    onError: (e) => {
-      const m = e.message || "";
-      if (m.includes("429")) toast.error("Muitas mensagens seguidas. Espere um pouco e tente de novo.");
-      else if (m.includes("402")) toast.error("O assistente está sem créditos no momento.");
-      else toast.error("Não consegui responder agora. Verifique sua conexão e tente de novo.");
     },
   });
   const busy = status === "submitted" || status === "streaming";
@@ -262,6 +257,7 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
               </Message>
             ))
           )}
+          {error && <p role="alert" className="rounded-2xl border border-destructive p-4 text-base">{chatErrorText(error.message)}</p>}
           {status === "submitted" && <Shimmer className="text-base">Pensando…</Shimmer>}
         </ConversationContent>
         <ConversationScrollButton aria-label="Ir para o fim da conversa" />
@@ -276,12 +272,13 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
           <PromptInputTextarea
             ref={inputRef}
             aria-label="Escreva sua mensagem"
+            maxLength={MAX_MESSAGE_CHARS}
             placeholder="Ex.: Gastei R$ 80 no mercado"
             className="text-base"
           />
           <PromptInputFooter className="justify-end gap-2">
             <VoiceButton onText={setInput} disabled={busy} />
-            <PromptInputSubmit status={status} onStop={stop} aria-label={busy ? "Parar" : "Enviar"} />
+            <PromptInputSubmit status={status === "error" ? "ready" : status} onStop={stop} aria-label={busy ? "Parar" : "Enviar"} />
           </PromptInputFooter>
         </PromptInput>
       </div>

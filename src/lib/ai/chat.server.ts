@@ -7,6 +7,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { analyzeTransactions, CATEGORIES, formatBRL, monthSummary, previousMonthKey, roundCents, todayBR, type Transaction } from "@/lib/finance";
 import { computeBudget, monthForDay } from "@/lib/budget";
 import { loadBudget, savePlanned, settlePlanned } from "@/lib/budget-data";
+import { DAILY_MESSAGES, MAX_MESSAGE_CHARS, recentThatFit } from "@/lib/chat-limits";
 import { addToGoal, BAD_AMOUNT, deleteTransaction, updateTransaction } from "@/lib/mutations";
 import {
   createLovableAiGatewayRunIdFetch,
@@ -19,6 +20,20 @@ const GATEWAY = "https://ai.gateway.lovable.dev/v1";
 
 const json = (status: number, error: string) =>
   new Response(JSON.stringify({ error }), { status, headers: { "content-type": "application/json" } });
+
+/** Traduz a falha do serviço de IA. Sem créditos não adianta tentar de novo; excesso de pedidos, sim. */
+function streamError(e: unknown): string {
+  const { statusCode, lastError } = (e ?? {}) as { statusCode?: number; lastError?: { statusCode?: number } };
+  const code = statusCode ?? lastError?.statusCode;
+  console.error("chat stream failed", e);
+  const error =
+    code === 402
+      ? "O assistente está sem créditos no momento."
+      : code === 429
+        ? "Tem muita gente falando comigo agora. Espere um pouco e tente de novo."
+        : "Não consegui responder agora. Tente de novo.";
+  return JSON.stringify({ error });
+}
 
 function userClient(token: string) {
   const url = process.env["SUPABASE_URL"]!;
@@ -76,12 +91,25 @@ export async function handleChat(request: Request): Promise<Response> {
   } catch {
     return json(400, "Pedido inválido.");
   }
-  const messages = Array.isArray(body.messages) ? body.messages.slice(-40) : [];
-  if (!messages.length) return json(400, "Mensagem vazia.");
+  const messages = Array.isArray(body.messages) ? recentThatFit(body.messages) : [];
+  const last = messages.at(-1);
+  if (last?.role !== "user" || !Array.isArray(last.parts)) return json(400, "Mensagem vazia.");
+  // Só texto: um anexo passaria por fora do limite de tamanho.
+  const typed = last.parts.map((p) => (p.type === "text" ? p.text : null));
+  if (typed.includes(null)) return json(400, "Por enquanto eu só entendo texto.");
+  if (typed.join("").length > MAX_MESSAGE_CHARS)
+    return json(413, `Essa mensagem ficou longa demais. O máximo é ${MAX_MESSAGE_CHARS} caracteres.`);
 
-  // Persist the newest user message.
-  const last = messages[messages.length - 1]!;
-  if (last.role === "user") {
+  // Conta antes de chamar a IA. Se a contagem falhar, não responde: seria gasto sem limite.
+  const { data: used, error: usageError } = await supabase.rpc("use_chat_message");
+  if (usageError || typeof used !== "number") {
+    console.error("chat usage failed", usageError);
+    return json(503, "O assistente está indisponível agora. Tente mais tarde.");
+  }
+  if (used > DAILY_MESSAGES)
+    return json(429, `Você usou as ${DAILY_MESSAGES} mensagens de hoje. Amanhã a gente continua.`);
+
+  {
     const { error } = await supabase
       .from("chat_messages")
       .upsert(
@@ -370,6 +398,7 @@ export async function handleChat(request: Request): Promise<Response> {
       // Sem isto o id fica vazio e cada resposta salva substitui a anterior.
       generateMessageId: generateId,
       sendReasoning: false,
+      onError: streamError,
       onFinish: async ({ responseMessage }) => {
         const { error } = await supabase.from("chat_messages").upsert(
           { user_id: userId, message_id: responseMessage.id, role: "assistant", message: responseMessage as never },
