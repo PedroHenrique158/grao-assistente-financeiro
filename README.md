@@ -29,7 +29,7 @@ flowchart LR
 
 - **Interface:** React, TypeScript e TanStack Start. A entrada por voz usa reconhecimento de fala do navegador; o texto continua disponível sem microfone.
 - **Chat:** a aplicação valida a sessão, chama o gateway de IA do Lovable no servidor e usa ferramentas como `registrar_transacao` e `consultar_gastos`.
-- **Dados:** Supabase Auth e PostgreSQL. A migração versionada define políticas de acesso por usuário (RLS). As consultas usam dados registrados, mas a interpretação da pergunta e a redação da resposta ainda podem falhar.
+- **Dados:** Supabase Auth e PostgreSQL. As migrações versionadas definem políticas de acesso por usuário (RLS). As consultas usam dados registrados, mas a interpretação da pergunta e a redação da resposta ainda podem falhar.
 
 ## Como rodar
 
@@ -42,7 +42,7 @@ bun install --frozen-lockfile
 ```
 
 1. Use `.env.example` como referência para configurar a URL e a chave **publicável** do seu próprio projeto Supabase nas variáveis do servidor (`SUPABASE_*`) e do cliente (`VITE_SUPABASE_*`). Não use a instância publicada como banco de desenvolvimento.
-2. Aplique em seu projeto de desenvolvimento a migração em `drizzle/migrations/0000_migration.sql`, depois `drizzle/pendentes/disponivel_por_dia.sql` (necessária para a tela **Hoje**) e `drizzle/pendentes/receber_pessoas.sql` (necessária para o chat, que não responde sem o contador diário), e configure o Supabase Auth.
+2. Aplique em seu projeto de desenvolvimento os arquivos `.sql` de `drizzle/migrations`, em ordem numérica (sem o último, o chat não responde), e configure o Supabase Auth.
 3. Para o chat, disponibilize `LOVABLE_API_KEY` apenas ao processo do servidor. Não use prefixo `VITE_` para essa credencial e não a envie ao Git.
 4. Rode `bun run dev` e abra o endereço exibido pelo terminal.
 
@@ -52,7 +52,7 @@ bun install --frozen-lockfile
 bun run test
 ```
 
-O repositório inclui testes do valor por dia, da leitura de valores em português, do chat com um modelo falso, da cópia dos dados e das telas principais. Esses testes não substituem a validação do fluxo completo com Supabase e o gateway de IA.
+O repositório inclui testes do valor por dia, da leitura de valores em português, do chat com um modelo falso, da cópia dos dados e das telas principais. Eles não usam o Supabase nem a IA reais. Em 30/12/2026, o fluxo completo foi conferido à mão no ambiente de prévia: cadastro, registro pelo chat, valor do dia, cópia dos lançamentos e exclusão da conta.
 
 ## Requisitos do produto (PRD)
 

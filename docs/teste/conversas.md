@@ -7,6 +7,8 @@
 > Topa testar por duas semanas? É grátis e não precisa conectar banco. Começa com uma conversa de 15 minutos comigo e termina com outra de 10.
 >
 > Suas mensagens passam por um serviço de IA. Eu vejo em que dias você usou e quanto a IA acertou, para saber se o app ajuda. Você pode parar e apagar tudo quando quiser. Os detalhes estão em [endereço]/privacidade.
+>
+> O jeito mais rápido de entrar é com o Google. Se preferir e-mail e senha, a confirmação chega em inglês, com o nome "grao-app-financeiro". É do app mesmo.
 
 Não conte que você vai medir a volta depois de uma semana, porque a pessoa pode voltar só para agradar. Se ela perguntar o que você observa, responda a verdade.
 
