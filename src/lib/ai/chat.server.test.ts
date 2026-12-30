@@ -3,7 +3,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "@/test/fake-db";
 import { todayBR } from "@/lib/finance";
-import { chatErrorText } from "@/lib/chat-limits";
+import { chatErrorText, DAILY_MESSAGES, MAX_CONTEXT_MESSAGES } from "@/lib/chat-limits";
 import { handleChat } from "./chat.server";
 
 const state = vi.hoisted(() => ({ db: null as unknown, model: null as unknown }));
@@ -96,6 +96,17 @@ describe("rota do chat", () => {
     const order = ["PERGUNTA REAL", "RESPOSTA REAL", "NOVA"].map((t) => prompt.indexOf(t));
     expect(order.every((i) => i > 0)).toBe(true);
     expect(order).toEqual([...order].sort((x, y) => x - y));
+  });
+
+  it("manda para a IA só as mensagens mais recentes", async () => {
+    tables["chat_messages"] = Array.from({ length: 20 }, (_, i) => ({
+      ...stored(`h${i}`, i % 2 ? "assistant" : "user", `antiga-${i};`, 0),
+      created_at: `2026-12-01T00:00:${String(i).padStart(2, "0")}`,
+    }));
+    const prompt = await promptFor([text("n", "user", "NOVA")]);
+    expect(prompt.match(/antiga-\d+;/g)).toHaveLength(MAX_CONTEXT_MESSAGES - 1);
+    expect(prompt).toContain("antiga-19;");
+    expect(prompt).not.toContain("antiga-10;");
   });
 
   it("não repete a mensagem ao tentar de novo e não leva anexos nem outros papéis", async () => {
@@ -225,20 +236,20 @@ describe("rota do chat", () => {
     expect(tables["transactions"]).toMatchObject([{ amount: 95.5, planned_item_id: "p1" }]);
   });
 
-  it("responde a 30ª mensagem do dia e recusa a 31ª sem chamar a IA nem guardar nada", async () => {
-    tables["chat_usage"] = [{ used: 29 }];
+  it("responde a última mensagem do dia e recusa a seguinte sem chamar a IA nem guardar nada", async () => {
+    tables["chat_usage"] = [{ used: DAILY_MESSAGES - 1 }];
     expect(await say("u-30")).toContain("oi");
     const m = model();
     state.model = m;
     const res = await post("u-31");
     expect(res.status).toBe(429);
-    expect(chatErrorText(await res.text())).toContain("30 mensagens de hoje");
+    expect(chatErrorText(await res.text())).toContain(`${DAILY_MESSAGES} mensagens de hoje`);
     expect(m.doStreamCalls).toHaveLength(0);
     expect(tables["chat_messages"]!.map((r) => r["message_id"])).not.toContain("u-31");
   });
 
   it("apagar o histórico não devolve mensagens", async () => {
-    tables["chat_usage"] = [{ used: 30 }];
+    tables["chat_usage"] = [{ used: DAILY_MESSAGES }];
     tables["chat_messages"] = [];
     expect((await post("u-1")).status).toBe(429);
   });
