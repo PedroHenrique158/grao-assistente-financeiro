@@ -8,6 +8,20 @@
       "when": 1791857732520,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798637540860,
+      "tag": "0001_disponivel_por_dia",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798637562700,
+      "tag": "0002_receber_pessoas",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      budgets: {
+        Row: {
+          balance: number
+          set_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance: number
+          set_at?: string
+          user_id: string
+        }
+        Update: {
+          balance?: number
+          set_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           created_at: string
@@ -38,6 +57,25 @@ export type Database = {
           message?: NonNullable<Json>
           message_id?: string
           role?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      chat_usage: {
+        Row: {
+          day: string
+          used: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          used: number
+          user_id: string
+        }
+        Update: {
+          day?: string
+          used?: number
           user_id?: string
         }
         Relationships: []
@@ -69,6 +107,40 @@ export type Database = {
           name?: string
           saved_amount?: number
           target_amount?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      planned_items: {
+        Row: {
+          amount: number
+          created_at: string
+          due_day: number
+          id: string
+          kind: string
+          month: string | null
+          name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          due_day: number
+          id?: string
+          kind: string
+          month?: string | null
+          name: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          due_day?: number
+          id?: string
+          kind?: string
+          month?: string | null
+          name?: string
           user_id?: string
         }
         Relationships: []
@@ -109,6 +181,8 @@ export type Database = {
           description: string
           id: string
           occurred_on: string
+          planned_item_id: string | null
+          planned_month: string | null
           type: string
           user_id: string
         }
@@ -120,6 +194,8 @@ export type Database = {
           description?: string
           id?: string
           occurred_on?: string
+          planned_item_id?: string | null
+          planned_month?: string | null
           type: string
           user_id: string
         }
@@ -130,17 +206,31 @@ export type Database = {
           description?: string
           id?: string
           occurred_on?: string
+          planned_item_id?: string | null
+          planned_month?: string | null
           type?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "transactions_planned_fk"
+            columns: ["planned_item_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "planned_items"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      delete_my_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      use_chat_message: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {
       [_ in never]: never
