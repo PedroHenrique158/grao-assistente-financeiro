@@ -6,7 +6,7 @@
 
 Pela média do mês, R$ 50. Só que, gastando isso, **o aluguel não fecha**. O Grão responde **R$ 15,78**.
 
-Ele faz essa conta para quem tem renda variável. A pessoa só conta o que aconteceu, como numa mensagem: "troquei o pneu, 190".
+Ele faz essa conta para quem tem renda variável, em qualquer idade. A pessoa só conta o que aconteceu, como numa mensagem: "troquei o pneu, 190".
 
 <img width="1440" height="900" alt="Página inicial do Grão com o título “Quanto dá pra gastar hoje?” e um celular mostrando R$ 62 por dia" src="public/caso/depois.webp" />
 
@@ -19,6 +19,16 @@ Ele faz essa conta para quem tem renda variável. A pessoa só conta o que acont
 - **As metas vieram antes do teste.** A [pesquisa com 5 a 10 pessoas](docs/teste/README.md) está preparada e ainda não começou.
 
 A história completa, com antes e depois, está na página `/estudo-de-caso` do site. Defini o produto e as prioridades, prototipei com o Lovable e usei o Claude Code como par de programação.
+
+## Visão de negócio
+
+O que segue é aposta, ainda sem prova.
+
+- **Dor:** para motorista de aplicativo, manicure ou freelancer, o dinheiro entra em dias incertos, mas o aluguel tem data.
+- **Público:** a renda variável define quem é; a idade só define por onde começar. Para os mais jovens, contar um gasto por mensagem já é natural. Para quem prefere simplicidade, há um número na tela, sem planilha.
+- **Receita:** o valor do dia continua grátis, e um plano pago ajudaria a planejar os próximos meses.
+- **Maior risco:** o hábito. Anotar dá trabalho, e é isso que a pesquisa vai medir.
+- **Fora por enquanto:** conexão com banco, lojas de aplicativos e cobrança. Nada disso responde se as pessoas voltam.
 
 ## Por que R$ 15,78
 
