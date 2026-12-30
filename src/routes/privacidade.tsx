@@ -13,6 +13,8 @@ export const Route = createFileRoute("/privacidade")({
   component: Privacy,
 });
 
+const CONTACT = "pedroh158@hotmail.com";
+
 const SECTIONS = [
   {
     title: "O que eu guardo",
@@ -67,6 +69,18 @@ function Privacy() {
           </ul>
         </section>
       ))}
+      <section className="space-y-4 border-t pt-6">
+        <h2 className="text-2xl">Fale com quem cuida do Grão</h2>
+        <p className="text-base">
+          Para dúvidas ou pedidos sobre seus dados, escreva para Pedro Henrique:{" "}
+          <a
+            href={`mailto:${CONTACT}`}
+            className="break-words underline decoration-input underline-offset-4 hover:decoration-primary"
+          >
+            {CONTACT}
+          </a>
+        </p>
+      </section>
     </main>
   );
 }

@@ -32,7 +32,7 @@ Chame 10 para terminar com pelo menos 5.
 - [ ] A versão nova está no ar.
 - [ ] Você criou uma conta, anotou um gasto pelo celular e excluiu a conta.
 - [ ] Há crédito de IA para o período. O limite é de 30 mensagens por pessoa por dia.
-- [ ] A página de privacidade mostra um contato.
+- [x] A página de privacidade mostra um contato.
 
 ## Calendário de cada pessoa
 
