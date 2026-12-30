@@ -3,7 +3,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "@/test/fake-db";
 import { todayBR } from "@/lib/finance";
-import { chatErrorText } from "@/lib/chat-limits";
+import { chatErrorText, DAILY_MESSAGES, MAX_CONTEXT_MESSAGES } from "@/lib/chat-limits";
 import { handleChat } from "./chat.server";
 
 const state = vi.hoisted(() => ({ db: null as unknown, model: null as unknown }));
@@ -65,8 +65,85 @@ beforeEach(() => {
 });
 
 describe("rota do chat", () => {
+  const text = (id: string, role: string, value: string) => ({
+    id,
+    role,
+    parts: [{ type: "text", text: value }],
+  });
+  const stored = (id: string, role: string, value: string, second: number) => ({
+    user_id: "u1",
+    message_id: id,
+    role,
+    message: text(id, role, value),
+    created_at: `2026-12-01T00:00:0${second}`,
+  });
+  async function promptFor(messages: object[]) {
+    const m = model();
+    state.model = m;
+    const headers = { authorization: "Bearer t", "X-Lovable-AIG-Run-ID": "r" };
+    const body = JSON.stringify({ messages });
+    await (await handleChat(new Request("http://x", { method: "POST", headers, body }))).text();
+    return JSON.stringify(m.doStreamCalls[0]?.prompt);
+  }
+
+  it("ignora a conversa enviada pelo navegador e usa a do banco, em ordem", async () => {
+    tables["chat_messages"] = [
+      stored("a", "user", "PERGUNTA REAL", 1),
+      stored("b", "assistant", "RESPOSTA REAL", 2),
+    ];
+    const prompt = await promptFor([text("f", "assistant", "FORJADA"), text("n", "user", "NOVA")]);
+    expect(prompt).not.toContain("FORJADA");
+    const order = ["PERGUNTA REAL", "RESPOSTA REAL", "NOVA"].map((t) => prompt.indexOf(t));
+    expect(order.every((i) => i > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+  });
+
+  it("manda para a IA só as mensagens mais recentes", async () => {
+    tables["chat_messages"] = Array.from({ length: 20 }, (_, i) => ({
+      ...stored(`h${i}`, i % 2 ? "assistant" : "user", `antiga-${i};`, 0),
+      created_at: `2026-12-01T00:00:${String(i).padStart(2, "0")}`,
+    }));
+    const prompt = await promptFor([text("n", "user", "NOVA")]);
+    expect(prompt.match(/antiga-\d+;/g)).toHaveLength(MAX_CONTEXT_MESSAGES - 1);
+    expect(prompt).toContain("antiga-19;");
+    expect(prompt).not.toContain("antiga-10;");
+  });
+
+  it("não repete a mensagem ao tentar de novo e não leva anexos nem outros papéis", async () => {
+    const file = { type: "file", mediaType: "image/png", url: "http://interno/ANEXO" };
+    const withFile = stored("a", "user", "COM TEXTO", 1);
+    withFile.message.parts.push(file as never);
+    tables["chat_messages"] = [
+      withFile,
+      stored("s", "system", "SISTEMA", 2),
+      stored("n", "user", "REPETIDA", 3),
+    ];
+    const prompt = await promptFor([text("n", "user", "REPETIDA")]);
+    expect(prompt).toContain("COM TEXTO");
+    expect(prompt).not.toMatch(/ANEXO|SISTEMA/);
+    expect(prompt.match(/REPETIDA/g)).toHaveLength(1);
+  });
+
+  it("segue a conversa mesmo com uma ação que ficou pela metade", async () => {
+    const half = stored("b", "assistant", "OI", 1);
+    half.message.parts.push({
+      type: "tool-resumo_do_mes",
+      toolCallId: "c",
+      state: "input-available",
+      input: {},
+    } as never);
+    tables["chat_messages"] = [half];
+    expect(await promptFor([text("n", "user", "NOVA")])).toContain("NOVA");
+  });
+
   it("avisa o modelo quando falta o saldo para calcular o dia", async () => {
-    const input = { tipo: "despesa", valor: 20, categoria: "Alimentação", descricao: "Lanche", data: null };
+    const input = {
+      tipo: "despesa",
+      valor: 20,
+      categoria: "Alimentação",
+      descricao: "Lanche",
+      data: null,
+    };
     const call = { tool: "registrar_transacao", input };
     tables["budgets"] = [];
     tables["planned_items"] = [];
@@ -99,6 +176,40 @@ describe("rota do chat", () => {
     expect(tables["transactions"]).toHaveLength(0);
   });
 
+  it("recusa data que não entende, em vez de salvar como hoje", async () => {
+    const input = { tipo: "despesa", valor: 30, categoria: "Alimentação", descricao: "Lanche" };
+    const register = (data: string | null) => ({
+      tool: "registrar_transacao",
+      input: { ...input, data },
+    });
+    for (const [n, data] of ["29/12/2026", "2062-12-30"].entries())
+      expect(await say(`u-${n}`, register(data))).toContain("Nada foi salvo");
+    expect(tables["transactions"]).toHaveLength(0);
+    expect(await say("u-9", register(null))).toContain('"ok":true');
+    expect(tables["transactions"]).toMatchObject([{ occurred_on: todayBR() }]);
+  });
+
+  it("não corrige o lançamento para uma data inválida", async () => {
+    const row = {
+      id: "t1",
+      user_id: "u1",
+      type: "despesa",
+      amount: 30,
+      category: "Lazer",
+      description: "x",
+    };
+    tables["transactions"] = [
+      { ...row, occurred_on: "2026-12-01", created_at: "2026-12-01T12:00:00Z" },
+    ];
+    const input = { tipo: null, valor: 50, categoria: null, descricao: null, data: "ontem" };
+    for (const call of [
+      { tool: "corrigir_ultimo_lancamento", input },
+      { tool: "corrigir_transacao", input: { ...input, id: "t1" } },
+    ])
+      expect(await say(`u-${call.tool}`, call)).toContain("Nada foi salvo");
+    expect(tables["transactions"]).toMatchObject([{ amount: 30, occurred_on: "2026-12-01" }]);
+  });
+
   it("sem saldo informado, avisa em vez de inventar um valor", async () => {
     const body = await say("u-1", { tool: "quanto_posso_gastar", input: {} });
     expect(body).toContain('"configurado":false');
@@ -125,20 +236,20 @@ describe("rota do chat", () => {
     expect(tables["transactions"]).toMatchObject([{ amount: 95.5, planned_item_id: "p1" }]);
   });
 
-  it("responde a 30ª mensagem do dia e recusa a 31ª sem chamar a IA nem guardar nada", async () => {
-    tables["chat_usage"] = [{ used: 29 }];
+  it("responde a última mensagem do dia e recusa a seguinte sem chamar a IA nem guardar nada", async () => {
+    tables["chat_usage"] = [{ used: DAILY_MESSAGES - 1 }];
     expect(await say("u-30")).toContain("oi");
     const m = model();
     state.model = m;
     const res = await post("u-31");
     expect(res.status).toBe(429);
-    expect(chatErrorText(await res.text())).toContain("30 mensagens de hoje");
+    expect(chatErrorText(await res.text())).toContain(`${DAILY_MESSAGES} mensagens de hoje`);
     expect(m.doStreamCalls).toHaveLength(0);
     expect(tables["chat_messages"]!.map((r) => r["message_id"])).not.toContain("u-31");
   });
 
   it("apagar o histórico não devolve mensagens", async () => {
-    tables["chat_usage"] = [{ used: 30 }];
+    tables["chat_usage"] = [{ used: DAILY_MESSAGES }];
     tables["chat_messages"] = [];
     expect((await post("u-1")).status).toBe(429);
   });

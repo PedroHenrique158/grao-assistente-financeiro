@@ -92,3 +92,16 @@ it("em conversa longa, carrega as mensagens mais recentes em ordem", async () =>
   expect(shown[0]).toBe("msg 5");
   expect(shown.at(-1)).toBe("msg 204");
 });
+
+it("avisa quando uma ação foi recusada, em vez de ficar anotando para sempre", async () => {
+  const part = {
+    type: "tool-registrar_transacao",
+    toolCallId: "e",
+    state: "output-error",
+    input: {},
+    errorText: "x",
+  };
+  open([{ id: "m-e", role: "assistant", parts: [part] }]);
+  expect(await screen.findByText("Não consegui concluir essa ação.")).toBeInTheDocument();
+  expect(screen.queryByText(/Anotando/)).toBeNull();
+});

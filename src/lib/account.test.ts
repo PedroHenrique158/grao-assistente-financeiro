@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { exportAll, transactionsCsv } from "@/lib/account";
-import { MAX_CONTEXT_CHARS, recentThatFit } from "@/lib/chat-limits";
+import { MAX_CONTEXT_CHARS, MAX_CONTEXT_MESSAGES, recentThatFit } from "@/lib/chat-limits";
 import { fakeDb } from "@/test/fake-db";
 
 describe("cópia dos dados", () => {
@@ -41,6 +41,6 @@ it("a conversa enviada à IA fica com as mensagens recentes que cabem", () => {
   const big = "x".repeat(MAX_CONTEXT_CHARS / 2 - 100);
   expect(recentThatFit(["a".repeat(500), big, big, "b"])).toEqual([big, big, "b"]);
   expect(recentThatFit([big, big, big])).toEqual([big, big]);
-  expect(recentThatFit(Array.from({ length: 60 }, (_, i) => i))).toHaveLength(40);
+  expect(recentThatFit(Array.from({ length: 60 }, (_, i) => i))).toHaveLength(MAX_CONTEXT_MESSAGES);
   expect(recentThatFit(["x".repeat(MAX_CONTEXT_CHARS * 2)])).toHaveLength(1);
 });

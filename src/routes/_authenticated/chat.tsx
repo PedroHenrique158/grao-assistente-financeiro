@@ -68,6 +68,7 @@ function cardTxId(part: { type: string }): string | null {
 
 function ToolNote({ part, saved }: { part: ToolPart; saved: Map<string, Transaction | null> | undefined }) {
   const name = part.type.replace("tool-", "");
+  if (part.state === "output-error") return <p className="text-sm text-destructive">Não consegui concluir essa ação.</p>;
   if (part.state !== "output-available") return <Shimmer className="text-sm">Anotando…</Shimmer>;
   if (part.output && part.output['ok'] === false) return <p className="text-sm text-destructive">Não consegui concluir essa ação.</p>;
   const txId = cardTxId(part);
@@ -176,6 +177,8 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
+        // O servidor busca a conversa anterior no banco.
+        prepareSendMessagesRequest: ({ messages }) => ({ body: { messages: messages.slice(-1) } }),
         headers: async (): Promise<Record<string, string>> => {
           const { data } = await supabase.auth.getSession();
           return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};

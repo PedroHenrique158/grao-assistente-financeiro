@@ -14,7 +14,7 @@ Ele faz essa conta para quem tem renda variável, em qualquer idade. A pessoa s�
 
 - **A IA interpreta, o código calcula.** O modelo lê o valor na frase e escolhe a ação; somas, saldos e o valor do dia saem de funções testadas. Veja [`budget.ts`](src/lib/budget.ts) e [`chat.server.ts`](src/lib/ai/chat.server.ts).
 - **A conta respeita as datas.** O valor do dia é o maior que não deixa faltar dinheiro em nenhum dia até o fim do mês, e renda futura não conta antes de entrar. Os casos estão em [`budget.test.ts`](src/lib/budget.test.ts).
-- **O custo tem limite.** São 30 mensagens por pessoa por dia, contadas no banco. Se a contagem falha, a IA não é chamada.
+- **O custo tem limite.** São 10 mensagens por pessoa por dia, contadas no banco. Se a contagem falha, a IA não é chamada.
 - **A pessoa controla os dados.** Dá para baixar tudo ou excluir a conta, e a página de privacidade diz quais empresas recebem as mensagens.
 - **As metas vieram antes do teste.** A [pesquisa com 5 a 10 pessoas](docs/teste/README.md) está preparada e ainda não começou.
 

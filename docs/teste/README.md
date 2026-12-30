@@ -47,7 +47,7 @@ Equilibre as idades: 5 pessoas de 18 a 30 anos e 5 acima de 30. Grupos tão pequ
 - [x] Uma conta nova foi criada, anotou um gasto e foi excluída, na prévia (30/12/2026).
 - [ ] O mesmo caminho foi repetido no link público.
 - [x] O convite avisa que o e-mail de confirmação vem em inglês, com o nome “grao-app-financeiro”. Entrar com o Google evita esse passo.
-- [ ] Há crédito de IA para o período. O limite é de 30 mensagens por pessoa por dia.
+- [ ] Há crédito de IA para o período. O limite é de 10 mensagens por pessoa por dia.
 - [x] A página de privacidade mostra um contato.
 - [ ] Você ensaiou a primeira conversa com alguém que não entra na conta.
 

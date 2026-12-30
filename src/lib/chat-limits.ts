@@ -1,10 +1,10 @@
 /** Mensagens por pessoa a cada dia, no horário de Brasília. */
-export const DAILY_MESSAGES = 30;
+export const DAILY_MESSAGES = 10;
 /** Tamanho máximo de uma mensagem, em caracteres. */
 export const MAX_MESSAGE_CHARS = 2000;
 /** Quanto da conversa vai junto para a IA. O que passa disso, do mais antigo, fica de fora. */
 export const MAX_CONTEXT_CHARS = 60_000;
-export const MAX_CONTEXT_MESSAGES = 40;
+export const MAX_CONTEXT_MESSAGES = 10;
 
 /** Fica com as mensagens mais recentes que cabem no limite. A última sempre fica. */
 export function recentThatFit<T>(messages: T[]): T[] {

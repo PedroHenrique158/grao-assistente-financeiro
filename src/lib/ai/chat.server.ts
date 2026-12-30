@@ -9,13 +9,16 @@ import { computeBudget, monthForDay } from "@/lib/budget";
 import { loadBudget, savePlanned, settlePlanned } from "@/lib/budget-data";
 import { DAILY_MESSAGES, MAX_MESSAGE_CHARS, recentThatFit } from "@/lib/chat-limits";
 import { addToGoal, BAD_AMOUNT, deleteTransaction, updateTransaction } from "@/lib/mutations";
+import { loadHistory } from "./chat-history";
 import {
   createLovableAiGatewayRunIdFetch,
   getLovableAiGatewayRunId,
   withLovableAiGatewayRunIdHeader,
 } from "./run-id.server";
+import { BAD_DATE, cleanDescription, isUsableDate } from "./tx-input";
 
-const MODEL = "openai/gpt-6-astra";
+// O mais barato da linha: aqui a IA só interpreta a frase, quem calcula é o código.
+const MODEL = "openai/gpt-6-luna";
 const GATEWAY = "https://ai.gateway.lovable.dev/v1";
 
 const json = (status: number, error: string) =>
@@ -92,14 +95,25 @@ export async function handleChat(request: Request): Promise<Response> {
   } catch {
     return json(400, "Pedido inválido.");
   }
-  const messages = Array.isArray(body.messages) ? recentThatFit(body.messages) : [];
-  const last = messages.at(-1);
-  if (last?.role !== "user" || !Array.isArray(last.parts)) return json(400, "Mensagem vazia.");
+  // Do navegador vale só a mensagem nova. O resto da conversa vem do banco.
+  const sent = Array.isArray(body.messages) ? body.messages.at(-1) : undefined;
+  if (sent?.role !== "user" || !Array.isArray(sent.parts)) return json(400, "Mensagem vazia.");
+  if (typeof sent.id !== "string" || !sent.id || sent.id.length > 100) return json(400, "Pedido inválido.");
   // Só texto: um anexo passaria por fora do limite de tamanho.
-  const typed = last.parts.map((p) => (p.type === "text" ? p.text : null));
+  const typed = sent.parts.map((p) => (p?.type === "text" && typeof p.text === "string" ? p.text : null));
   if (typed.includes(null)) return json(400, "Por enquanto eu só entendo texto.");
   if (typed.join("").length > MAX_MESSAGE_CHARS)
     return json(413, `Essa mensagem ficou longa demais. O máximo é ${MAX_MESSAGE_CHARS} caracteres.`);
+
+  const last: UIMessage = { id: sent.id, role: "user", parts: [{ type: "text", text: typed.join("") }] };
+
+  let messages: UIMessage[];
+  try {
+    messages = recentThatFit([...(await loadHistory(supabase, last.id)), last]);
+  } catch (e) {
+    console.error("load history failed", e);
+    return json(503, "O assistente está indisponível agora. Tente mais tarde.");
+  }
 
   // Conta antes de chamar a IA. Se a contagem falhar, não responde: seria gasto sem limite.
   const { data: used, error: usageError } = await supabase.rpc("use_chat_message");
@@ -151,14 +165,16 @@ export async function handleChat(request: Request): Promise<Response> {
       execute: async (i) => {
         const valor = roundCents(i.valor);
         if (!(valor > 0)) return { ok: false, erro: BAD_AMOUNT };
-        const occurred = i.data && /^\d{4}-\d{2}-\d{2}$/.test(i.data) ? i.data : todayBR();
+        if (i.data && !isUsableDate(i.data)) return { ok: false, erro: BAD_DATE };
+        const occurred = i.data || todayBR();
+        const descricao = cleanDescription(i.descricao, i.categoria);
         const { data, error } = await supabase
           .from("transactions")
-          .insert({ user_id: userId, type: i.tipo, amount: valor, category: i.categoria, description: i.descricao, occurred_on: occurred })
+          .insert({ user_id: userId, type: i.tipo, amount: valor, category: i.categoria, description: descricao, occurred_on: occurred })
           .select("id")
           .single();
         if (error) return { ok: false, erro: error.message };
-        return { ok: true, id: data.id, ...i, valor, data: occurred, ...(await perDay()) };
+        return { ok: true, id: data.id, ...i, descricao, valor, data: occurred, ...(await perDay()) };
       },
     }),
     listar_transacoes: tool({
@@ -185,11 +201,12 @@ export async function handleChat(request: Request): Promise<Response> {
         data: z.string().nullable(),
       }),
       execute: async (i) => {
+        if (i.data && !isUsableDate(i.data)) return { ok: false, erro: BAD_DATE };
         const patch: Database["public"]["Tables"]["transactions"]["Update"] = {};
         if (i.tipo) patch.type = i.tipo;
         if (i.valor !== null) patch.amount = i.valor;
         if (i.categoria) patch.category = i.categoria;
-        if (i.descricao) patch.description = i.descricao;
+        if (i.descricao?.trim()) patch.description = cleanDescription(i.descricao, "");
         if (i.data) patch.occurred_on = i.data;
         return updateTransaction(supabase, i.id, patch);
       },
@@ -204,6 +221,7 @@ export async function handleChat(request: Request): Promise<Response> {
         data: z.string().nullable(),
       }),
       execute: async (i) => {
+        if (i.data && !isUsableDate(i.data)) return { ok: false, erro: BAD_DATE };
         const { data: last, error: e1 } = await supabase
           .from("transactions")
           .select("id, type, amount, category, description, occurred_on")
@@ -215,7 +233,7 @@ export async function handleChat(request: Request): Promise<Response> {
         if (i.tipo) patch.type = i.tipo;
         if (i.valor !== null) patch.amount = i.valor;
         if (i.categoria) patch.category = i.categoria;
-        if (i.descricao) patch.description = i.descricao;
+        if (i.descricao?.trim()) patch.description = cleanDescription(i.descricao, "");
         if (i.data) patch.occurred_on = i.data;
         const result = await updateTransaction(supabase, last.id, patch);
         if (!result.ok) return result;
@@ -378,7 +396,7 @@ export async function handleChat(request: Request): Promise<Response> {
   const result = streamText({
     model: provider.responses(MODEL),
     instructions: instructions(profile?.display_name ?? null, profile?.main_goal ?? null),
-    messages: await convertToModelMessages(messages),
+    messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
     tools,
     stopWhen: stepCountIs(6),
     abortSignal: request.signal,
