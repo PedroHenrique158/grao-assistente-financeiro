@@ -38,6 +38,8 @@ Com tão pouca gente, os números indicam um caminho, não provam nada. Escreva 
 
 Pessoas adultas com renda variável: motorista de aplicativo, manicure, diarista, freelancer, vendedor por comissão. No máximo 3 da mesma profissão. Prefira conhecidos de conhecidos, porque amigo próximo elogia por educação. Chame 10 para terminar com pelo menos 5.
 
+Equilibre as idades: 5 pessoas de 18 a 30 anos e 5 acima de 30. Grupos tão pequenos não mostram qual idade usa mais. Servem para notar se as **dificuldades** são diferentes, então compare as conversas, não os percentuais. As metas continuam valendo para o grupo todo.
+
 ## Antes do primeiro convite
 
 - [x] As migrações foram aplicadas no banco (30/12/2026).

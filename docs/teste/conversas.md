@@ -14,11 +14,11 @@ Não conte que você vai medir a volta depois de uma semana, porque a pessoa pod
 
 ## Triagem, por mensagem
 
-1. Você tem 18 anos ou mais?
+1. Qual é a sua faixa de idade: menos de 18, 18 a 30 ou mais de 30?
 2. Nos últimos três meses, você recebeu valores parecidos ou bem diferentes?
 3. Como você acompanha seus gastos hoje?
 
-Siga com quem é adulto e respondeu "bem diferentes". A terceira não elimina ninguém: anote na ficha.
+Siga com quem tem 18 anos ou mais e respondeu "bem diferentes". Na ficha, use `18-30` ou `31+`. A terceira não elimina ninguém: anote na ficha.
 
 ## Primeira conversa, 15 minutos
 

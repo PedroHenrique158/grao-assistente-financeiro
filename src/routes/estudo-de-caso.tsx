@@ -102,6 +102,12 @@ function CaseStudy() {
           amplo demais para orientar decisões. Escolhi um grupo menor, com uma dor que eu consigo
           testar.
         </p>
+        <p>
+          O que define esse grupo é a renda variável, não a idade. Para os mais jovens, contar um
+          gasto por mensagem já é natural. Para quem prefere simplicidade, há um número na tela, sem
+          planilha. A aposta é que os dois voltem pelo mesmo motivo. Por isso a pesquisa vai ouvir
+          pessoas de até 30 anos e acima disso.
+        </p>
       </Section>
 
       <Section title="A decisão que guia o resto">
