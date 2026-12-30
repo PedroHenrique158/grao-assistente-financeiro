@@ -54,7 +54,8 @@ function AuthPage() {
           options: { emailRedirectTo: window.location.origin + "/chat", data: { display_name: name } },
         });
         if (error) toast.error(passwordErrorText(error) ?? "Não foi possível criar a conta.");
-        else setNotice("Conta criada! Enviamos um link para o seu e-mail. Clique nele para confirmar e entrar.");
+        // O Supabase responde igual quando o e-mail já tem conta, e nesse caso não envia nada.
+        else setNotice("Se este e-mail ainda não tem conta, você vai receber um link para confirmar e entrar. Se já tem, use “Já tenho conta” ou o Google.");
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + "/reset-password" });
         if (error) toast.error("Não foi possível enviar o e-mail.");
