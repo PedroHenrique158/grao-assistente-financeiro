@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Logo } from "@/components/Logo";
+import { AuthFrame } from "@/components/AuthFrame";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -27,16 +27,15 @@ function Reset() {
     const { error } = await supabase.auth.updateUser({ password: pw });
     if (error) { toast.error("O link pode ter expirado. Peça um novo."); return; }
     toast.success("Senha alterada!");
-    navigate({ to: "/chat" });
+    navigate({ to: "/hoje" });
   }
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-5">
-      <Logo />
-      <h1 className="text-3xl font-bold">Criar nova senha</h1>
+    <AuthFrame>
+      <h1 className="text-4xl">Criar nova senha</h1>
       <form onSubmit={submit} className="grid gap-4">
         <div className="grid gap-2"><Label htmlFor="p" className="text-base">Nova senha</Label><Input id="p" type="password" minLength={6} required className="h-12 text-base" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></div>
         <Button type="submit" size="lg" className="h-12 text-base">Salvar nova senha</Button>
       </form>
-    </div>
+    </AuthFrame>
   );
 }

@@ -38,7 +38,7 @@ bun install --frozen-lockfile
 ```
 
 1. Use `.env.example` como referência para configurar a URL e a chave **publicável** do seu próprio projeto Supabase nas variáveis do servidor (`SUPABASE_*`) e do cliente (`VITE_SUPABASE_*`). Não use a instância publicada como banco de desenvolvimento.
-2. Aplique em seu projeto de desenvolvimento a migração em `drizzle/migrations/0000_migration.sql` e configure o Supabase Auth.
+2. Aplique em seu projeto de desenvolvimento a migração em `drizzle/migrations/0000_migration.sql`, depois `drizzle/pendentes/disponivel_por_dia.sql` (necessária para a tela **Hoje**) e `drizzle/pendentes/receber_pessoas.sql` (necessária para o chat, que não responde sem o contador diário), e configure o Supabase Auth.
 3. Para o chat, disponibilize `LOVABLE_API_KEY` apenas ao processo do servidor. Não use prefixo `VITE_` para essa credencial e não a envie ao Git.
 4. Rode `bun run dev` e abra o endereço exibido pelo terminal.
 
@@ -124,6 +124,7 @@ Garantir boa experiência independentemente de idade, limitações visuais/motor
 
 ## Próximos passos
 
+- Testar com 5 a 10 pessoas de renda variável, seguindo o [roteiro do teste](docs/teste/README.md).
 - Mostrar o valor e a categoria para confirmação antes de salvar um lançamento interpretado pelo chat.
 - Evoluir os gráficos de acompanhamento mensal.
 - Avaliar suporte a múltiplos idiomas e moedas.

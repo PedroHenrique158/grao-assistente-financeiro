@@ -2,13 +2,13 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { LogOut, Moon, ShieldCheck, Trash2 } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { AccountData } from "@/components/AccountData";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/_authenticated/perfil")({
   head: () => ({ meta: [{ title: "Perfil e configurações — Grão" }] }),
@@ -25,12 +25,10 @@ function Profile() {
   });
   const [name, setName] = useState("");
   const [goal, setGoal] = useState("");
-  const [dark, setDark] = useState(false);
   const [pw, setPw] = useState({ current: "", next: "" });
   useEffect(() => {
     if (profile.data) { setName(profile.data.display_name ?? ""); setGoal(profile.data.main_goal ?? ""); }
   }, [profile.data]);
-  useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -38,11 +36,6 @@ function Profile() {
     if (error) { toast.error("Não foi possível salvar."); return; }
     toast.success("Dados salvos.");
     qc.invalidateQueries({ queryKey: ["profile", user.id] });
-  }
-  function toggleDark(v: boolean) {
-    setDark(v);
-    document.documentElement.classList.toggle("dark", v);
-    localStorage.setItem("grao-theme", v ? "dark" : "light");
   }
   async function changePassword(e: FormEvent) {
     e.preventDefault();
@@ -61,12 +54,14 @@ function Profile() {
   }
   async function signOut() {
     await supabase.auth.signOut();
-    navigate({ to: "/auth" });
+    await navigate({ to: "/auth" });
+    // Quem entrar depois neste aparelho não pode ver dados da pessoa anterior.
+    qc.clear();
   }
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5 px-4 py-6">
-      <h1 className="text-3xl font-bold">Perfil e configurações</h1>
+      <h1 className="text-4xl">Perfil e configurações</h1>
       <Card>
         <CardHeader><CardTitle className="text-lg">Seus dados</CardTitle></CardHeader>
         <CardContent>
@@ -76,15 +71,6 @@ function Profile() {
             <div className="grid gap-2"><Label htmlFor="pg">Objetivo principal</Label><Input id="pg" className="h-12" value={goal} onChange={(e) => setGoal(e.target.value)} /></div>
             <Button type="submit" size="lg">Salvar</Button>
           </form>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle className="text-lg">Preferências</CardTitle></CardHeader>
-        <CardContent>
-          <div className="flex min-h-12 items-center justify-between gap-3">
-            <Label htmlFor="dark" className="flex items-center gap-2 text-base"><Moon className="size-5" aria-hidden /> Modo escuro</Label>
-            <Switch id="dark" checked={dark} onCheckedChange={toggleDark} />
-          </div>
         </CardContent>
       </Card>
       {user.app_metadata?.provider === "email" && (
@@ -99,14 +85,8 @@ function Profile() {
           </CardContent>
         </Card>
       )}
-      <Card>
-        <CardHeader><CardTitle className="text-lg">Privacidade</CardTitle></CardHeader>
-        <CardContent className="space-y-3 text-base">
-          <p>Seus dados ficam protegidos e só você tem acesso a eles. Usamos suas informações apenas para mostrar seus resumos e dicas, conforme a LGPD.</p>
-          <Button variant="outline" size="lg" onClick={clearChat}><Trash2 className="size-5" aria-hidden /> Apagar histórico da conversa</Button>
-        </CardContent>
-      </Card>
-      <Button variant="destructive" size="lg" className="w-full" onClick={signOut}><LogOut className="size-5" aria-hidden /> Sair da conta</Button>
+      <Button variant="outline" size="lg" className="w-full" onClick={signOut}><LogOut className="size-5" aria-hidden /> Sair da conta</Button>
+      <AccountData email={user.email} onClearChat={clearChat} />
     </div>
   );
 }

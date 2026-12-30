@@ -30,3 +30,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Respostas do teste com pessoas: o repositório é público
+docs/teste/*preenchida*

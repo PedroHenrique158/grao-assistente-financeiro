@@ -1,10 +1,14 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { createClient } from "@supabase/supabase-js";
-import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
+import { convertToModelMessages, generateId, stepCountIs, streamText, tool, type UIMessage } from "ai";
 import { z } from "zod/v4";
 
 import type { Database } from "@/integrations/supabase/types";
-import { analyzeTransactions, CATEGORIES, formatBRL, monthSummary, previousMonthKey, todayBR, type Transaction } from "@/lib/finance";
+import { analyzeTransactions, CATEGORIES, formatBRL, monthSummary, previousMonthKey, roundCents, todayBR, type Transaction } from "@/lib/finance";
+import { computeBudget, monthForDay } from "@/lib/budget";
+import { loadBudget, savePlanned, settlePlanned } from "@/lib/budget-data";
+import { DAILY_MESSAGES, MAX_MESSAGE_CHARS, recentThatFit } from "@/lib/chat-limits";
+import { addToGoal, BAD_AMOUNT, deleteTransaction, updateTransaction } from "@/lib/mutations";
 import {
   createLovableAiGatewayRunIdFetch,
   getLovableAiGatewayRunId,
@@ -16,6 +20,20 @@ const GATEWAY = "https://ai.gateway.lovable.dev/v1";
 
 const json = (status: number, error: string) =>
   new Response(JSON.stringify({ error }), { status, headers: { "content-type": "application/json" } });
+
+/** Traduz a falha do serviço de IA. Sem créditos não adianta tentar de novo; excesso de pedidos, sim. */
+function streamError(e: unknown): string {
+  const { statusCode, lastError } = (e ?? {}) as { statusCode?: number; lastError?: { statusCode?: number } };
+  const code = statusCode ?? lastError?.statusCode;
+  console.error("chat stream failed", e);
+  const error =
+    code === 402
+      ? "O assistente está sem créditos no momento."
+      : code === 429
+        ? "Tem muita gente falando comigo agora. Espere um pouco e tente de novo."
+        : "Não consegui responder agora. Tente de novo.";
+  return JSON.stringify({ error });
+}
 
 function userClient(token: string) {
   const url = process.env["SUPABASE_URL"]!;
@@ -46,7 +64,12 @@ Regras:
 - Para corrigir ou apagar lançamentos mais antigos, use listar_transacoes para achar o lançamento e depois corrigir_transacao ou apagar_transacao.
 - Para perguntas analíticas (ex.: "quanto gastei com Saúde nos últimos 3 meses?", "qual meu maior gasto do mês passado?", "gastos acima de R$ 100"), use consultar_gastos. Converta períodos relativos em datas AAAA-MM-DD a partir de hoje (mês passado = primeiro ao último dia do mês anterior; últimos 3 meses = do dia 1 de dois meses atrás até hoje). Responda com os números retornados pela ferramenta, sem recalcular nem inventar, e diga o período usado.
 - Para resumo geral do mês ou dicas, use resumo_do_mes e dê no máximo 3 recomendações práticas e concretas com números.
+- Para "quanto posso gastar hoje?" e parecidas, use quanto_posso_gastar e responda com o valor por dia que ela devolver. Nunca calcule esse valor você mesmo. Se configurado = false, peça para a pessoa abrir a tela Hoje e informar o saldo.
+- Depois de registrar ou corrigir, se vier por_dia, termine com "Agora dá R$ X por dia."
+- Se o usuário disser que pagou uma conta ou que recebeu algo que pode estar previsto ("paguei o aluguel", "o cliente pagou"), chame quanto_posso_gastar primeiro. Se houver um previsto em aberto correspondente, use marcar_previsto em vez de registrar_transacao, para não contar duas vezes.
+- Conta fixa nova ou dinheiro que ainda vai entrar: use salvar_previsto. Se uma entrada atrasou e há nova data, use salvar_previsto com o id dela e o novo dia.
 - Para metas use criar_meta, listar_metas e guardar_na_meta.
+- Se uma ferramenta devolver ok = false, diga que não deu certo e por quê. Nunca confirme uma ação que falhou.
 - Se o valor não estiver claro, pergunte antes de registrar. Nunca invente valores.
 - Use valores no formato R$ 1.234,56. Respostas curtas.`;
 }
@@ -68,12 +91,25 @@ export async function handleChat(request: Request): Promise<Response> {
   } catch {
     return json(400, "Pedido inválido.");
   }
-  const messages = Array.isArray(body.messages) ? body.messages.slice(-40) : [];
-  if (!messages.length) return json(400, "Mensagem vazia.");
+  const messages = Array.isArray(body.messages) ? recentThatFit(body.messages) : [];
+  const last = messages.at(-1);
+  if (last?.role !== "user" || !Array.isArray(last.parts)) return json(400, "Mensagem vazia.");
+  // Só texto: um anexo passaria por fora do limite de tamanho.
+  const typed = last.parts.map((p) => (p.type === "text" ? p.text : null));
+  if (typed.includes(null)) return json(400, "Por enquanto eu só entendo texto.");
+  if (typed.join("").length > MAX_MESSAGE_CHARS)
+    return json(413, `Essa mensagem ficou longa demais. O máximo é ${MAX_MESSAGE_CHARS} caracteres.`);
 
-  // Persist the newest user message.
-  const last = messages[messages.length - 1]!;
-  if (last.role === "user") {
+  // Conta antes de chamar a IA. Se a contagem falhar, não responde: seria gasto sem limite.
+  const { data: used, error: usageError } = await supabase.rpc("use_chat_message");
+  if (usageError || typeof used !== "number") {
+    console.error("chat usage failed", usageError);
+    return json(503, "O assistente está indisponível agora. Tente mais tarde.");
+  }
+  if (used > DAILY_MESSAGES)
+    return json(429, `Você usou as ${DAILY_MESSAGES} mensagens de hoje. Amanhã a gente continua.`);
+
+  {
     const { error } = await supabase
       .from("chat_messages")
       .upsert(
@@ -90,6 +126,17 @@ export async function handleChat(request: Request): Promise<Response> {
     .maybeSingle();
 
   const categoryEnum = z.enum(CATEGORIES);
+
+  // O valor por dia acompanha a resposta, mas uma falha aqui não invalida o que já foi gravado.
+  const perDay = async () => {
+    try {
+      const data = await loadBudget(supabase);
+      return data ? { por_dia: formatBRL(computeBudget(data, todayBR()).perDayCents / 100) } : {};
+    } catch (e) {
+      console.error("budget failed", e);
+      return {};
+    }
+  };
   const tools = {
     registrar_transacao: tool({
       description: "Registra uma receita ou despesa do usuário.",
@@ -101,14 +148,16 @@ export async function handleChat(request: Request): Promise<Response> {
         data: z.string().nullable().describe("AAAA-MM-DD somente se o usuário disse a data; senão null"),
       }),
       execute: async (i) => {
+        const valor = roundCents(i.valor);
+        if (!(valor > 0)) return { ok: false, erro: BAD_AMOUNT };
         const occurred = i.data && /^\d{4}-\d{2}-\d{2}$/.test(i.data) ? i.data : todayBR();
         const { data, error } = await supabase
           .from("transactions")
-          .insert({ user_id: userId, type: i.tipo, amount: i.valor, category: i.categoria, description: i.descricao, occurred_on: occurred })
+          .insert({ user_id: userId, type: i.tipo, amount: valor, category: i.categoria, description: i.descricao, occurred_on: occurred })
           .select("id")
           .single();
         if (error) return { ok: false, erro: error.message };
-        return { ok: true, id: data.id, ...i, data: occurred };
+        return { ok: true, id: data.id, ...i, valor, data: occurred, ...(await perDay()) };
       },
     }),
     listar_transacoes: tool({
@@ -137,12 +186,11 @@ export async function handleChat(request: Request): Promise<Response> {
       execute: async (i) => {
         const patch: Database["public"]["Tables"]["transactions"]["Update"] = {};
         if (i.tipo) patch.type = i.tipo;
-        if (i.valor) patch.amount = i.valor;
+        if (i.valor !== null) patch.amount = i.valor;
         if (i.categoria) patch.category = i.categoria;
         if (i.descricao) patch.description = i.descricao;
         if (i.data) patch.occurred_on = i.data;
-        const { error } = await supabase.from("transactions").update(patch).eq("id", i.id);
-        return error ? { ok: false, erro: error.message } : { ok: true };
+        return updateTransaction(supabase, i.id, patch);
       },
     }),
     corrigir_ultimo_lancamento: tool({
@@ -164,23 +212,20 @@ export async function handleChat(request: Request): Promise<Response> {
         if (e1 || !last) return { ok: false, erro: e1?.message ?? "Nenhum lançamento encontrado." };
         const patch: Database["public"]["Tables"]["transactions"]["Update"] = {};
         if (i.tipo) patch.type = i.tipo;
-        if (i.valor) patch.amount = i.valor;
+        if (i.valor !== null) patch.amount = i.valor;
         if (i.categoria) patch.category = i.categoria;
         if (i.descricao) patch.description = i.descricao;
         if (i.data) patch.occurred_on = i.data;
-        const { error } = await supabase.from("transactions").update(patch).eq("id", last.id);
-        if (error) return { ok: false, erro: error.message };
+        const result = await updateTransaction(supabase, last.id, patch);
+        if (!result.ok) return result;
         const m = { ...last, ...patch };
-        return { ok: true, id: last.id, tipo: m.type, valor: Number(m.amount), categoria: m.category, descricao: m.description, data: m.occurred_on };
+        return { ok: true, id: last.id, tipo: m.type, valor: roundCents(Number(m.amount)), categoria: m.category, descricao: m.description, data: m.occurred_on, ...(await perDay()) };
       },
     }),
     apagar_transacao: tool({
       description: "Apaga um lançamento pelo id.",
       inputSchema: z.object({ id: z.string() }),
-      execute: async ({ id }) => {
-        const { error } = await supabase.from("transactions").delete().eq("id", id);
-        return error ? { ok: false, erro: error.message } : { ok: true };
-      },
+      execute: ({ id }) => deleteTransaction(supabase, id),
     }),
     resumo_do_mes: tool({
       description: "Resumo financeiro do mês atual e do anterior: receitas, despesas, saldo e gastos por categoria.",
@@ -223,14 +268,84 @@ export async function handleChat(request: Request): Promise<Response> {
         return { ok: true, periodo: { inicio: iso(i.inicio), fim: iso(i.fim) }, ...r };
       },
     }),
+    quanto_posso_gastar: tool({
+      description: "Quanto dá para gastar por dia sem faltar dinheiro até o fim do mês, com as contas e entradas previstas em aberto.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        try {
+          const data = await loadBudget(supabase);
+          if (!data) return { ok: true, configurado: false };
+          const b = computeBudget(data, todayBR());
+          const brl = (c: number) => formatBRL(c / 100);
+          return {
+            ok: true,
+            configurado: true,
+            por_dia: brl(b.perDayCents),
+            valido_ate: b.until,
+            saldo_atual: brl(b.balanceCents),
+            gasto_hoje: brl(b.spentTodayCents),
+            falta: b.shortCents ? { valor: brl(b.shortCents), em: b.shortOn } : null,
+            proxima_entrada: b.nextIncome ? { nome: b.nextIncome.item.name, dia: b.nextIncome.due } : null,
+            em_aberto: b.occurrences
+              .filter((o) => o.status !== "resolvida")
+              .map((o) => ({ id: o.item.id, tipo: o.item.kind, nome: o.item.name, valor: brl(o.cents), vence: o.due, situacao: o.status })),
+          };
+        } catch (e) {
+          console.error("budget failed", e);
+          return { ok: false, erro: "Não consegui calcular agora." };
+        }
+      },
+    }),
+    salvar_previsto: tool({
+      description: "Cadastra ou altera uma conta fixa ou uma entrada que ainda vai acontecer.",
+      inputSchema: z.object({
+        id: z.string().nullable().describe("Id do previsto a alterar; null para criar"),
+        tipo: z.enum(["conta", "renda"]),
+        nome: z.string(),
+        valor: z.number().describe("Valor em reais, positivo"),
+        dia: z.number().describe("Dia do mês, de 1 a 31"),
+        todo_mes: z.boolean().describe("true se repete todo mês"),
+      }),
+      execute: async (i) => {
+        const month = i.todo_mes ? null : monthForDay(i.dia, todayBR());
+        const result = await savePlanned(
+          supabase,
+          userId,
+          { kind: i.tipo, name: i.nome, amount: i.valor, due_day: i.dia, month },
+          i.id ?? undefined,
+        );
+        return result.ok ? { ok: true, ...(await perDay()) } : result;
+      },
+    }),
+    marcar_previsto: tool({
+      description: "Marca uma conta prevista como paga ou uma entrada prevista como recebida, e registra o lançamento.",
+      inputSchema: z.object({
+        id: z.string(),
+        valor: z.number().nullable().describe("Valor real, se foi diferente do previsto; senão null"),
+      }),
+      execute: async (i) => {
+        try {
+          const data = await loadBudget(supabase);
+          const open = data && computeBudget(data, todayBR()).occurrences.find((o) => o.item.id === i.id && o.status !== "resolvida");
+          if (!open) return { ok: false, erro: "Não encontrei esse item em aberto." };
+          const result = await settlePlanned(supabase, userId, open, { amount: i.valor ?? open.item.amount });
+          return result.ok ? { ok: true, nome: open.item.name, ...(await perDay()) } : result;
+        } catch (e) {
+          console.error("settle failed", e);
+          return { ok: false, erro: "Não consegui marcar agora." };
+        }
+      },
+    }),
     criar_meta: tool({
       description: "Cria uma meta financeira.",
       inputSchema: z.object({ nome: z.string(), valor_alvo: z.number(), prazo: z.string().nullable().describe("AAAA-MM-DD ou null") }),
       execute: async (i) => {
+        const alvo = roundCents(i.valor_alvo);
+        if (!(alvo > 0)) return { ok: false, erro: BAD_AMOUNT };
         const { error } = await supabase
           .from("goals")
-          .insert({ user_id: userId, name: i.nome, target_amount: i.valor_alvo, deadline: i.prazo });
-        return error ? { ok: false, erro: error.message } : { ok: true, alvo: formatBRL(i.valor_alvo) };
+          .insert({ user_id: userId, name: i.nome, target_amount: alvo, deadline: i.prazo });
+        return error ? { ok: false, erro: error.message } : { ok: true, alvo: formatBRL(alvo) };
       },
     }),
     listar_metas: tool({
@@ -245,11 +360,8 @@ export async function handleChat(request: Request): Promise<Response> {
       description: "Adiciona um valor guardado a uma meta existente.",
       inputSchema: z.object({ id: z.string(), valor: z.number() }),
       execute: async ({ id, valor }) => {
-        const { data: g, error } = await supabase.from("goals").select("saved_amount").eq("id", id).single();
-        if (error) return { ok: false, erro: error.message };
-        const saved = Number(g.saved_amount) + valor;
-        const { error: e2 } = await supabase.from("goals").update({ saved_amount: saved }).eq("id", id);
-        return e2 ? { ok: false, erro: e2.message } : { ok: true, guardado: formatBRL(saved) };
+        const result = await addToGoal(supabase, id, valor);
+        return result.ok ? { ok: true, guardado: formatBRL(result.saved) } : result;
       },
     }),
   };
@@ -283,7 +395,10 @@ export async function handleChat(request: Request): Promise<Response> {
   return withLovableAiGatewayRunIdHeader(
     result.toUIMessageStreamResponse({
       originalMessages: messages,
+      // Sem isto o id fica vazio e cada resposta salva substitui a anterior.
+      generateMessageId: generateId,
       sendReasoning: false,
+      onError: streamError,
       onFinish: async ({ responseMessage }) => {
         const { error } = await supabase.from("chat_messages").upsert(
           { user_id: userId, message_id: responseMessage.id, role: "assistant", message: responseMessage as never },

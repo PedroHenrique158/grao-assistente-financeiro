@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ArrowDownCircle, ArrowUpCircle, Lightbulb, Pencil, Trash2, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
+import { deleteTransaction, updateTransaction } from "@/lib/mutations";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetchGoals, fetchTransactions } from "@/lib/data";
 import {
-  buildInsights, CATEGORIES, formatBRL, formatDateBR, goalProgress, monthSummary, previousMonthKey, todayBR, type Transaction,
+  buildInsights, CATEGORIES, formatBRL, formatDateBR, goalProgress, inputBRL, monthSummary, parseBRL, previousMonthKey, todayBR, type Transaction,
 } from "@/lib/finance";
 
 export const Route = createFileRoute("/_authenticated/painel")({
@@ -41,9 +42,9 @@ function Dashboard() {
 
   async function remove(t: Transaction) {
     if (!confirm(`Apagar "${t.description || t.category}" de ${formatBRL(t.amount)}?`)) return;
-    const { error } = await supabase.from("transactions").delete().eq("id", t.id);
-    if (error) { toast.error("Não foi possível apagar."); return; }
-    toast.success("Lançamento apagado.");
+    const result = await deleteTransaction(supabase, t.id);
+    if (result.ok) toast.success("Lançamento apagado.");
+    else toast.error("Não foi possível apagar. A lista foi atualizada.");
     qc.invalidateQueries({ queryKey: ["transactions"] });
   }
 
@@ -51,7 +52,7 @@ function Dashboard() {
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6">
-      <h1 className="text-3xl font-bold">Resumo do mês</h1>
+      <h1 className="text-4xl">Resumo do mês</h1>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat icon={ArrowUpCircle} label="Entrou" value={s.income} tone="text-income" />
@@ -66,7 +67,7 @@ function Dashboard() {
         </CardContent></Card>
       ) : (
         <>
-          <Card className="border-accent bg-accent/40">
+          <Card>
             <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Lightbulb className="size-5" aria-hidden /> Dicas do Grão</CardTitle></CardHeader>
             <CardContent>
               {tips.length ? (
@@ -80,7 +81,7 @@ function Dashboard() {
             </CardContent>
           </Card>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
             <Card>
               <CardHeader><CardTitle className="text-lg">Onde você mais gastou</CardTitle></CardHeader>
               <CardContent className="space-y-3">
@@ -102,7 +103,7 @@ function Dashboard() {
                     <XAxis dataKey="mes" tickLine={false} axisLine={false} />
                     <YAxis hide />
                     <ChartTooltip content={<ChartTooltipContent formatter={(v) => formatBRL(Number(v))} />} />
-                    <Bar dataKey="gastos" fill="var(--color-gastos)" radius={6} />
+                    <Bar dataKey="gastos" fill="var(--color-gastos)" radius={12} maxBarSize={28} />
                   </BarChart>
                 </ChartContainer>
               </CardContent>
@@ -128,12 +129,12 @@ function Dashboard() {
             <CardContent>
               <ul className="divide-y">
                 {list.slice(0, 15).map((t) => (
-                  <li key={t.id} className="flex items-center gap-3 py-3">
+                  <li key={t.id} className="flex items-center gap-1 py-3 sm:gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-medium">{t.description || t.category}</p>
-                      <p className="text-sm text-muted-foreground">{t.category} · {formatDateBR(t.occurred_on)}</p>
+                      <p className="text-sm text-muted-foreground">{t.category} · {formatDateBR(t.occurred_on).slice(0, 5)}</p>
                     </div>
-                    <span className={`font-bold ${t.type === "receita" ? "text-income" : "text-expense"}`}>
+                    <span className={`whitespace-nowrap font-medium tabular-nums ${t.type === "receita" ? "text-income" : "text-expense"}`}>
                       {t.type === "receita" ? "+" : "−"} {formatBRL(t.amount)}
                     </span>
                     <Button variant="ghost" size="icon" className="size-11" aria-label={`Corrigir ${t.description}`} onClick={() => setEditing(t)}><Pencil className="size-5" /></Button>
@@ -154,10 +155,10 @@ function Stat({ icon: Icon, label, value, tone }: { icon: typeof Wallet; label: 
   return (
     <Card>
       <CardContent className="flex items-center gap-3 py-5">
-        <Icon className={`size-8 ${tone}`} aria-hidden />
+        <Icon className="size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden />
         <div>
           <p className="text-sm text-muted-foreground">{label}</p>
-          <p className={`font-display text-2xl font-bold ${tone}`}>{formatBRL(value)}</p>
+          <p className={`text-2xl font-medium tabular-nums ${tone}`}>{formatBRL(value)}</p>
         </div>
       </CardContent>
     </Card>
@@ -166,15 +167,14 @@ function Stat({ icon: Icon, label, value, tone }: { icon: typeof Wallet; label: 
 
 function EditTx({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({ ...tx, amount: String(tx.amount) });
+  const [f, setF] = useState({ ...tx, amount: inputBRL(tx.amount) });
   async function save() {
-    const amount = Number(f.amount.replace(",", "."));
-    if (!(amount > 0)) { toast.error("Informe um valor maior que zero."); return; }
-    const { error } = await supabase
-      .from("transactions")
-      .update({ type: f.type, amount, category: f.category, description: f.description, occurred_on: f.occurred_on })
-      .eq("id", tx.id);
-    if (error) { toast.error("Não foi possível salvar."); return; }
+    const amount = parseBRL(f.amount);
+    if (amount === null) { toast.error("Informe um valor como 80 ou 1.234,56."); return; }
+    const result = await updateTransaction(supabase, tx.id, {
+      type: f.type, amount, category: f.category, description: f.description, occurred_on: f.occurred_on,
+    });
+    if (!result.ok) { toast.error("Não foi possível salvar. Confira se o lançamento ainda existe."); return; }
     toast.success("Lançamento corrigido.");
     qc.invalidateQueries({ queryKey: ["transactions"] });
     onClose();

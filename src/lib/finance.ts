@@ -31,6 +31,22 @@ export type Goal = {
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 export const formatBRL = (n: number) => brl.format(n);
 
+export const roundCents = (n: number) => Math.round(n * 100) / 100;
+
+const MAX_AMOUNT = 999_999_999.99;
+
+/** Lê um valor digitado em português: "1.500" é mil e quinhentos. Devolve null se houver dúvida. */
+export function parseBRL(raw: string): number | null {
+  const text = raw.replace(/\s/g, "").replace(/^r\$/i, "");
+  const thousands = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(text);
+  if (!thousands && !/^\d+([.,]\d{1,2})?$/.test(text)) return null;
+  const n = Number((thousands ? text.replace(/\./g, "") : text).replace(",", "."));
+  return n > 0 && n <= MAX_AMOUNT ? n : null;
+}
+
+/** Valor para preencher um campo editável; parseBRL lê de volta o mesmo número. */
+export const inputBRL = (n: number) => n.toFixed(2).replace(".", ",");
+
 export function formatDateBR(iso: string) {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
@@ -56,16 +72,18 @@ export function goalProgress(g: Pick<Goal, "target_amount" | "saved_amount">) {
 
 export function monthSummary(txs: Transaction[], key: string) {
   const inMonth = txs.filter((t) => monthKey(t.occurred_on) === key);
-  const income = inMonth.filter((t) => t.type === "receita").reduce((s, t) => s + t.amount, 0);
-  const expense = inMonth.filter((t) => t.type === "despesa").reduce((s, t) => s + t.amount, 0);
+  const total = (type: TxType) =>
+    roundCents(inMonth.filter((t) => t.type === type).reduce((s, t) => s + t.amount, 0));
+  const income = total("receita");
+  const expense = total("despesa");
   const byCategory: Record<string, number> = {};
   for (const t of inMonth) {
     if (t.type === "despesa") byCategory[t.category] = (byCategory[t.category] ?? 0) + t.amount;
   }
   const categories = Object.entries(byCategory)
-    .map(([category, total]) => ({ category, total }))
+    .map(([category, sum]) => ({ category, total: roundCents(sum) }))
     .sort((a, b) => b.total - a.total);
-  return { income, expense, balance: income - expense, categories, count: inMonth.length };
+  return { income, expense, balance: roundCents(income - expense), categories, count: inMonth.length };
 }
 
 /** Simple, plain-language tips based on this month vs last month. */
@@ -116,7 +134,7 @@ export function analyzeTransactions(txs: Transaction[], f: TxFilter) {
     (f.valorMax == null || t.amount <= f.valorMax) &&
     (!termo || t.description.toLowerCase().includes(termo)),
   );
-  const round = (n: number) => Math.round(n * 100) / 100;
+  const round = roundCents;
   const receitas = round(list.filter((t) => t.type === "receita").reduce((a, t) => a + t.amount, 0));
   const despesas = round(list.filter((t) => t.type === "despesa").reduce((a, t) => a + t.amount, 0));
   const porCategoria: Record<string, number> = {};
