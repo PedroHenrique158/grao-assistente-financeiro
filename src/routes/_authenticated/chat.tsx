@@ -177,6 +177,8 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
+        // O servidor busca a conversa anterior no banco.
+        prepareSendMessagesRequest: ({ messages }) => ({ body: { messages: messages.slice(-1) } }),
         headers: async (): Promise<Record<string, string>> => {
           const { data } = await supabase.auth.getSession();
           return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
