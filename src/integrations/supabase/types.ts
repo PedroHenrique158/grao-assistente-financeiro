@@ -14,37 +14,20 @@ export type Database = {
   }
   public: {
     Tables: {
-      budgets: {
-        Row: {
-          balance: number
-          set_at: string
-          user_id: string
-        }
-        Insert: {
-          balance: number
-          set_at?: string
-          user_id: string
-        }
-        Update: {
-          balance?: number
-          set_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       chat_messages: {
         Row: {
           created_at: string
           id: string
-          message: Json
+          message: NonNullable<Json>
           message_id: string
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          message: Json
+          message: NonNullable<Json>
           message_id: string
           role: string
           user_id: string
@@ -52,7 +35,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          message?: Json
+          message?: NonNullable<Json>
           message_id?: string
           role?: string
           user_id?: string
@@ -69,6 +52,7 @@ export type Database = {
           target_amount: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deadline?: string | null
@@ -89,39 +73,6 @@ export type Database = {
         }
         Relationships: []
       }
-      planned_items: {
-        Row: {
-          amount: number
-          created_at: string
-          due_day: number
-          id: string
-          kind: string
-          month: string | null
-          name: string
-          user_id: string
-        }
-        Insert: {
-          amount: number
-          created_at?: string
-          due_day: number
-          id?: string
-          kind: string
-          month?: string | null
-          name: string
-          user_id: string
-        }
-        Update: {
-          amount?: number
-          created_at?: string
-          due_day?: number
-          id?: string
-          kind?: string
-          month?: string | null
-          name?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       profiles: {
         Row: {
           created_at: string
@@ -131,6 +82,7 @@ export type Database = {
           onboarded: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -157,11 +109,10 @@ export type Database = {
           description: string
           id: string
           occurred_on: string
-          planned_item_id: string | null
-          planned_month: string | null
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: string
@@ -169,8 +120,6 @@ export type Database = {
           description?: string
           id?: string
           occurred_on?: string
-          planned_item_id?: string | null
-          planned_month?: string | null
           type: string
           user_id: string
         }
@@ -181,8 +130,6 @@ export type Database = {
           description?: string
           id?: string
           occurred_on?: string
-          planned_item_id?: string | null
-          planned_month?: string | null
           type?: string
           user_id?: string
         }
@@ -193,8 +140,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      delete_my_account: { Args: never; Returns: undefined }
-      use_chat_message: { Args: never; Returns: number }
+      [_ in never]: never
     }
     Enums: {
       [_ in never]: never
