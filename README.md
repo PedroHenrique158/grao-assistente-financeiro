@@ -30,6 +30,8 @@ O que segue é aposta, ainda sem prova.
 - **Maior risco:** o hábito. Anotar dá trabalho, e é isso que a pesquisa vai medir.
 - **Fora por enquanto:** conexão com banco, lojas de aplicativos e cobrança. Nada disso responde se as pessoas voltam.
 
+Concorrentes, custo por pessoa e próximos três meses estão em [Negócio e próximos passos](docs/negocio.md).
+
 ## Por que R$ 15,78
 
 | | Por dia | No dia do aluguel |
