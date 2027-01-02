@@ -98,7 +98,10 @@ function DayView({ data }: { data: BudgetData }) {
           <p>
             <strong className="flex items-start justify-center gap-2 font-light tabular-nums lg:justify-start">
               <span className="mt-2 text-3xl text-muted-foreground">R$</span>
-              <span className="text-7xl leading-none tracking-tighter sm:text-8xl">
+              <span
+                key={b.perDayCents}
+                className="day-value inline-block text-7xl leading-none tracking-tighter sm:text-8xl"
+              >
                 {headline(b.perDayCents)}
               </span>
             </strong>
@@ -126,7 +129,7 @@ function DayView({ data }: { data: BudgetData }) {
           )}
         </section>
         <section aria-label="Sua semana" className="mx-auto w-full max-w-md">
-          <WeekBars days={weekOf(data.txs, today)} perDayCents={b.perDayCents} />
+          <WeekBars days={weekOf(data.txs, today)} perDayCents={b.perDayCents} grow />
           <p className="mt-3 text-center text-sm text-muted-foreground">
             Cheias: o que você gastou, sem as contas fixas. Tracejadas: quanto ainda dá por dia.
           </p>
