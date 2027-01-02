@@ -9,6 +9,8 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    // Troca de tela suave. Navegador sem suporte só troca direto.
+    defaultViewTransition: true,
     defaultPreloadStaleTime: 0,
   });
 

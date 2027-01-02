@@ -160,3 +160,54 @@
   stroke: var(--muted-foreground);
   stroke-width: 1px;
 }
+
+/* Movimento: só para quem não pediu menos animação no aparelho. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+}
+/* O menu fica parado enquanto o conteúdo troca. */
+.menu-lateral {
+  view-transition-name: menu-lateral;
+}
+.menu-inferior {
+  view-transition-name: menu-inferior;
+}
+::view-transition-old(menu-lateral),
+::view-transition-old(menu-inferior) {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: sai 120ms ease-in both;
+  }
+  ::view-transition-new(root) {
+    animation: entra 240ms 60ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .week.grow rect {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: cresce 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation-delay: calc(var(--i) * 45ms);
+  }
+  .day-value {
+    animation: entra 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+}
+@keyframes sai {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes cresce {
+  from {
+    transform: scaleY(0);
+  }
+}

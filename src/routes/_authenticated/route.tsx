@@ -31,7 +31,7 @@ function AppShell() {
   if (path === "/boas-vindas") return <Outlet />;
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
-      <aside className="hidden w-60 shrink-0 flex-col gap-2 border-r bg-sidebar p-4 md:flex">
+      <aside className="menu-lateral hidden w-60 shrink-0 flex-col gap-2 border-r bg-sidebar p-4 md:flex">
         <div className="mb-6 px-2"><Logo /></div>
         <nav aria-label="Navegação principal" className="flex flex-col gap-1">
           {NAV.map(({ to, label, icon: Icon }) => (
@@ -55,7 +55,7 @@ function AppShell() {
       </main>
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-background md:hidden"
+        className="menu-inferior fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-background md:hidden"
       >
         {NAV.map(({ to, label, icon: Icon }) => (
           <Link
