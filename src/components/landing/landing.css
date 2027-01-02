@@ -424,20 +424,13 @@
 }
 
 /* A linha do mês */
-.landing :is(.monthline, .futures, .mark) path {
+.landing :is(.monthline, .futures) path {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5px;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-}
-.landing .mark {
-  width: 28px;
-  height: 28px;
-}
-.landing .mark circle {
-  fill: var(--corn);
 }
 .landing .monthline {
   display: block;
@@ -504,9 +497,6 @@
 @media (min-width: 680px) and (max-width: 959px) {
 }
 
-.landing .mark {
-  flex: none;
-}
 .landing .stage .futures {
   mask-image: linear-gradient(90deg, transparent, #000 25%);
 }

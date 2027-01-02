@@ -12,7 +12,7 @@ import {
   type DemoEntry,
 } from "@/lib/demo";
 import { Futures } from "@/components/Futures";
-import { Mark } from "@/components/Logo";
+import { Logo } from "@/components/Logo";
 import { WeekBars } from "@/components/WeekBars";
 import { DeskScene, SalonScene, TireScene, type SceneImages } from "./scenes";
 
@@ -245,8 +245,7 @@ export function Landing() {
     <div className="landing">
       <header>
         <a className="brand" href="#topo">
-          <Mark />
-          Grão
+          <Logo />
         </a>
         <Link to="/auth" className="pill line">
           Entrar
