@@ -109,7 +109,7 @@ function TxCard({ tx, corrected }: { tx: Transaction | null; corrected: boolean 
   const [cat, setCat] = useState<Category>("Outros");
 
   if (!tx)
-    return <div role="status" className="rounded-2xl border px-3 py-2 text-sm text-muted-foreground">Lançamento apagado. Ele não conta mais no seu mês.</div>;
+    return <div role="status" className="rounded-2xl border border-foreground/5 bg-card px-3 py-2 text-sm text-muted-foreground">Lançamento apagado. Ele não conta mais no seu mês.</div>;
   const { id } = tx;
 
   function edit(current: Transaction) {
@@ -138,7 +138,7 @@ function TxCard({ tx, corrected }: { tx: Transaction | null; corrected: boolean 
   }
 
   return (
-    <div role="status" className="space-y-2 rounded-2xl border p-4 text-sm">
+    <div role="status" className="space-y-2 rounded-2xl border border-foreground/5 bg-card p-4 text-sm">
       <div className="flex items-start gap-2">
         <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-income" aria-hidden />
         <div>
@@ -224,7 +224,7 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-5rem)] w-full max-w-3xl flex-col md:h-dvh">
+    <div className="mx-auto flex h-[calc(100dvh-5.5rem)] w-full max-w-3xl flex-col md:h-dvh">
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <AgentAvatar />
         <div>
@@ -265,7 +265,7 @@ function ChatWindow({ initial }: { initial: UIMessage[] }) {
         </ConversationContent>
         <ConversationScrollButton aria-label="Ir para o fim da conversa" />
       </Conversation>
-      <div className="space-y-3 border-t bg-background p-3">
+      <div className="space-y-3 bg-background p-3">
         <Suggestions aria-label="Sugestões rápidas" className="flex-nowrap overflow-x-auto [scrollbar-width:none] md:flex-wrap">
           {QUICK.map((q) => (
             <Suggestion key={q} suggestion={q} onClick={send} disabled={busy} className="min-h-11 shrink-0 text-sm" />

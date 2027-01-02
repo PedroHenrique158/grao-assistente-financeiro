@@ -113,7 +113,7 @@ function GoalCard({ goal, onChange }: { goal: Goal; onChange: () => void }) {
       <form onSubmit={add} className="flex gap-2">
         <Label htmlFor={`a-${goal.id}`} className="sr-only">Valor para guardar</Label>
         <Input id={`a-${goal.id}`} inputMode="decimal" placeholder="Valor (R$)" className="h-12" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        <Button type="submit" size="lg" className="h-12"><PiggyBank className="size-5" aria-hidden /> Guardar</Button>
+        <Button type="submit" variant="outline" size="lg" className="h-12"><PiggyBank className="size-5" aria-hidden /> Guardar</Button>
       </form>
     </CardContent></Card>
   );

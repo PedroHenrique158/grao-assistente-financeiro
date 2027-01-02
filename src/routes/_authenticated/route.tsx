@@ -50,12 +50,14 @@ function AppShell() {
           ))}
         </nav>
       </aside>
-      <main className="flex min-h-0 flex-1 flex-col pb-20 md:pb-0">
+      <main className="flex min-h-0 flex-1 flex-col pb-[5.5rem] md:pb-0">
         <Outlet />
       </main>
+      {/* O degradê esconde o conteúdo que passaria por baixo do menu flutuante. */}
+      <div className="menu-inferior pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-linear-to-t from-background from-70% to-transparent px-3 pb-3 pt-3 md:hidden">
       <nav
         aria-label="Navegação principal"
-        className="menu-inferior fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-background md:hidden"
+        className="pointer-events-auto grid grid-cols-5 rounded-[1.75rem] border border-foreground/10 bg-card/80 px-1 backdrop-blur-lg [@media(prefers-reduced-transparency:reduce)]:bg-card"
       >
         {NAV.map(({ to, label, icon: Icon }) => (
           <Link
@@ -63,7 +65,7 @@ function AppShell() {
             to={to}
             aria-current={path === to ? "page" : undefined}
             className={cn(
-              "flex min-h-16 flex-col items-center justify-center gap-1 text-sm text-muted-foreground",
+              "flex min-h-16 flex-col items-center justify-center gap-1 text-xs text-muted-foreground",
               path === to && "text-foreground",
             )}
           >
@@ -72,6 +74,7 @@ function AppShell() {
           </Link>
         ))}
       </nav>
+      </div>
     </div>
   );
 }

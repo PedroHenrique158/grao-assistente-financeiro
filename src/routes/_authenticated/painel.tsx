@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowDownCircle, ArrowUpCircle, Lightbulb, Pencil, Trash2, Wallet } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteTransaction, updateTransaction } from "@/lib/mutations";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -51,13 +51,13 @@ function Dashboard() {
   if (txs.isPending) return <p className="p-6 text-muted-foreground">Carregando…</p>;
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6">
-      <h1 className="text-4xl">Resumo do mês</h1>
+    <div className="mx-auto w-full max-w-4xl space-y-3 px-4 py-6">
+      <h1 className="pb-3 text-4xl">Resumo do mês</h1>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Stat icon={ArrowUpCircle} label="Entrou" value={s.income} tone="text-income" />
         <Stat icon={ArrowDownCircle} label="Saiu" value={s.expense} tone="text-expense" />
-        <Stat icon={Wallet} label="Saldo" value={s.balance} tone={s.balance >= 0 ? "text-foreground" : "text-destructive"} />
+        <Stat icon={Wallet} label="Saldo" value={s.balance} tone={s.balance >= 0 ? "text-foreground" : "text-destructive"} className="max-sm:col-span-2" />
       </div>
 
       {list.length === 0 ? (
@@ -81,7 +81,7 @@ function Dashboard() {
             </CardContent>
           </Card>
 
-          <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
+          <div className="grid gap-3 md:grid-cols-2 [&>*]:min-w-0">
             <Card>
               <CardHeader><CardTitle className="text-lg">Onde você mais gastou</CardTitle></CardHeader>
               <CardContent className="space-y-3">
@@ -89,7 +89,7 @@ function Dashboard() {
                 {s.categories.slice(0, 5).map((c) => (
                   <div key={c.category} className="space-y-1">
                     <div className="flex justify-between text-base"><span>{c.category}</span><strong>{formatBRL(c.total)}</strong></div>
-                    <Progress value={s.expense ? (c.total / s.expense) * 100 : 0} aria-label={`${c.category}: ${Math.round((c.total / s.expense) * 100)}% dos gastos`} />
+                    <Progress className="[&>*]:bg-muted-foreground" value={s.expense ? (c.total / s.expense) * 100 : 0} aria-label={`${c.category}: ${Math.round((c.total / s.expense) * 100)}% dos gastos`} />
                   </div>
                 ))}
               </CardContent>
@@ -103,7 +103,10 @@ function Dashboard() {
                     <XAxis dataKey="mes" tickLine={false} axisLine={false} />
                     <YAxis hide />
                     <ChartTooltip content={<ChartTooltipContent formatter={(v) => formatBRL(Number(v))} />} />
-                    <Bar dataKey="gastos" fill="var(--color-gastos)" radius={12} maxBarSize={28} />
+                    <Bar dataKey="gastos" fill="var(--color-gastos)" radius={12} maxBarSize={28}>
+                      {/* Só o mês atual em amarelo. */}
+                      {chart.map((m, i) => <Cell key={m.mes} fill={i === chart.length - 1 ? "var(--primary)" : "var(--muted-foreground)"} />)}
+                    </Bar>
                   </BarChart>
                 </ChartContainer>
               </CardContent>
@@ -151,16 +154,13 @@ function Dashboard() {
   );
 }
 
-function Stat({ icon: Icon, label, value, tone }: { icon: typeof Wallet; label: string; value: number; tone: string }) {
+function Stat({ icon: Icon, label, value, tone, className }: { icon: typeof Wallet; label: string; value: number; tone: string; className?: string }) {
   return (
-    <Card>
-      <CardContent className="flex items-center gap-3 py-5">
-        <Icon className="size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden />
-        <div>
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className={`text-2xl font-medium tabular-nums ${tone}`}>{formatBRL(value)}</p>
-        </div>
-      </CardContent>
+    <Card className={`p-4 ${className ?? ""}`}>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Icon className="size-4" strokeWidth={1.5} aria-hidden /> {label}
+      </p>
+      <p className={`mt-4 text-xl font-medium tabular-nums tracking-tight ${tone}`}>{formatBRL(value)}</p>
     </Card>
   );
 }

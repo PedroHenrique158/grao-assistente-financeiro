@@ -70,7 +70,7 @@
   --radius: 1rem;
   --background: oklch(0.1586 0.0021 106.6);
   --foreground: oklch(0.961 0.0083 91.5);
-  --card: oklch(0.1586 0.0021 106.6);
+  --card: oklch(0.226 0.004 84.6);
   --card-foreground: oklch(0.961 0.0083 91.5);
   --popover: oklch(0.1949 0.0039 106.8);
   --popover-foreground: oklch(0.961 0.0083 91.5);
@@ -143,18 +143,16 @@
   fill: var(--foreground);
 }
 .week .full {
-  fill: var(--primary);
-}
-.week :is(.open, .today) {
-  fill: none;
-  stroke: var(--primary);
-  stroke-width: 1.5px;
+  fill: color-mix(in oklch, var(--muted-foreground) 70%, var(--card));
 }
 .week .open {
+  fill: none;
+  stroke: var(--muted-foreground);
+  stroke-width: 1.2px;
   stroke-dasharray: 3 4;
 }
 .week .today {
-  fill: color-mix(in oklch, var(--primary) 20%, transparent);
+  fill: var(--primary);
 }
 .week .was {
   stroke: var(--muted-foreground);

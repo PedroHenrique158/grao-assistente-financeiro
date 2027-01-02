@@ -89,7 +89,7 @@ function DayView({ data }: { data: BudgetData }) {
   }));
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-8 px-4 py-6">
+    <div className="mx-auto w-full max-w-5xl space-y-3 px-4 py-6">
       <div className="grid items-center gap-8 lg:grid-cols-2">
         <section aria-labelledby="dia" className="space-y-4 text-center lg:text-left">
           <h1 id="dia" className="text-lg text-muted-foreground">
@@ -128,59 +128,66 @@ function DayView({ data }: { data: BudgetData }) {
             <BalanceForm initial={b.balanceCents / 100} onDone={() => setBalance(false)} />
           )}
         </section>
-        <section aria-label="Sua semana" className="mx-auto w-full max-w-md">
-          <WeekBars days={weekOf(data.txs, today)} perDayCents={b.perDayCents} grow />
-          <p className="mt-3 text-center text-sm text-muted-foreground">
-            Cheias: o que você gastou, sem as contas fixas. Tracejadas: quanto ainda dá por dia.
-          </p>
-        </section>
+        <Card className="mx-auto w-full max-w-md px-4 py-5">
+          <section aria-label="Sua semana">
+            <WeekBars days={weekOf(data.txs, today)} perDayCents={b.perDayCents} grow />
+            <p className="mt-3 text-center text-sm text-muted-foreground">
+              Cinza: o que você gastou, sem as contas fixas. Amarela: quanto ainda dá hoje.
+              Tracejadas: quanto dá nos próximos dias.
+            </p>
+          </section>
+        </Card>
       </div>
 
-      <dl className="grid gap-x-6 gap-y-3 border-y py-5 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 pt-3 lg:grid-cols-4">
         {[
           ["Você tem agora", b.balanceCents],
           ["Contas a pagar", -b.billsCents],
           ["Ainda vai entrar", b.incomeCents],
-          ["Livre até o fim do mês", b.freeCents],
+          ["Livre no mês", b.freeCents],
         ].map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-3 sm:block">
+          <Card key={label} className="p-4">
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="text-lg font-medium tabular-nums">{brl(Number(value) || 0)}</dd>
-          </div>
+            <dd className="mt-4 text-xl font-medium tabular-nums tracking-tight">
+              {brl(Number(value) || 0)}
+            </dd>
+          </Card>
         ))}
       </dl>
 
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid items-start gap-3 lg:grid-cols-2">
         {lists.map(({ kind, list, later }) => (
-          <section key={kind} className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-xl">{kind === "conta" ? "Contas" : "Dinheiro pra entrar"}</h2>
-              <Button
-                variant="outline"
-                className="min-h-11"
-                aria-expanded={adding === kind}
-                onClick={() => setAdding(adding === kind ? null : kind)}
-              >
-                <Plus className="size-4" aria-hidden /> Adicionar
-              </Button>
-            </div>
-            {adding === kind && <ItemForm kind={kind} onDone={() => setAdding(null)} />}
-            {!list.length && !later.length && adding !== kind && (
-              <p className="text-muted-foreground">
-                {kind === "conta"
-                  ? "Nenhuma conta cadastrada. Aluguel, luz e internet ficam separados do que dá pra gastar."
-                  : "Nada previsto. Anote o que ainda deve cair, como um freela ou uma diária."}
-              </p>
-            )}
-            <ul className="divide-y">
-              {list.map((o) => (
-                <OccurrenceRow key={o.item.id + o.month} o={o} data={data} />
-              ))}
-              {later.map((i) => (
-                <LaterRow key={i.id} item={i} />
-              ))}
-            </ul>
-          </section>
+          <Card key={kind} className="p-4 sm:p-5">
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl">{kind === "conta" ? "Contas" : "Dinheiro pra entrar"}</h2>
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  aria-expanded={adding === kind}
+                  onClick={() => setAdding(adding === kind ? null : kind)}
+                >
+                  <Plus className="size-4" aria-hidden /> Adicionar
+                </Button>
+              </div>
+              {adding === kind && <ItemForm kind={kind} onDone={() => setAdding(null)} />}
+              {!list.length && !later.length && adding !== kind && (
+                <p className="text-muted-foreground">
+                  {kind === "conta"
+                    ? "Nenhuma conta cadastrada. Aluguel, luz e internet ficam separados do que dá pra gastar."
+                    : "Nada previsto. Anote o que ainda deve cair, como um freela ou uma diária."}
+                </p>
+              )}
+              <ul className="divide-y">
+                {list.map((o) => (
+                  <OccurrenceRow key={o.item.id + o.month} o={o} data={data} />
+                ))}
+                {later.map((i) => (
+                  <LaterRow key={i.id} item={i} />
+                ))}
+              </ul>
+            </section>
+          </Card>
         ))}
       </div>
     </div>
@@ -266,7 +273,7 @@ function OccurrenceRow({ o, data }: { o: Occurrence; data: BudgetData }) {
   return (
     <li className="space-y-3 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-40">
+        <div className="min-w-0 flex-1 basis-40 lg:basis-24">
           <p className={done ? "text-muted-foreground" : "font-medium"}>{o.item.name}</p>
           <p
             className={`text-sm ${o.status === "atrasada" ? "text-destructive" : "text-muted-foreground"}`}
