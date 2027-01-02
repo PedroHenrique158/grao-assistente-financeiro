@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 import type { WeekDay } from "@/lib/budget";
 
 const reais = (cents: number) => Math.floor(cents / 100).toLocaleString("pt-BR");
@@ -5,17 +7,20 @@ const reais = (cents: number) => Math.floor(cents / 100).toLocaleString("pt-BR")
 /**
  * Barras cheias: o que foi gasto. Vazadas: quanto ainda dá pra gastar em cada dia.
  * `wasCents` marca com um traço onde o valor por dia estava antes.
+ * `grow` faz as barras subirem ao abrir a tela.
  */
 export function WeekBars({
   days,
   perDayCents,
   wasCents,
   compact = false,
+  grow = false,
 }: {
   days: WeekDay[];
   perDayCents: number;
   wasCents?: number;
   compact?: boolean;
+  grow?: boolean;
 }) {
   const shown = compact ? days.filter((d) => d.spentCents === null) : days;
   const step = 42;
@@ -27,7 +32,11 @@ export function WeekBars({
   const tall = (cents: number) => (cents > 0 ? Math.max(26, (cents / peak) * room) : 4);
   const mark = wasCents !== undefined && Math.abs(perDayCents - wasCents) > 40;
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className={`week${compact ? " compact" : ""}`} aria-hidden>
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className={`week${compact ? " compact" : ""}${grow ? " grow" : ""}`}
+      aria-hidden
+    >
       {shown.map((d, i) => {
         const ahead = d.spentCents === null;
         if (d.beyond)
@@ -41,7 +50,7 @@ export function WeekBars({
         const top = floor - tall(cents);
         const was = ahead && mark ? floor - tall(wasCents) : null;
         return (
-          <g key={d.key}>
+          <g key={d.key} style={{ "--i": i } as CSSProperties}>
             <rect
               className={ahead ? (d.today ? "today" : "open") : "full"}
               x={x - 12}
